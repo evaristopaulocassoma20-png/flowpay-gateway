@@ -190,6 +190,9 @@ function Index() {
             <a href="#metodos" className="transition-colors hover:text-foreground">
               Métodos
             </a>
+            <a href="#como-funciona" className="transition-colors hover:text-foreground">
+              Como funciona
+            </a>
             <a href="#vantagens" className="transition-colors hover:text-foreground">
               Vantagens
             </a>
