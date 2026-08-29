@@ -83,6 +83,58 @@ const advantages = [
   },
 ];
 
+const flowSteps = [
+  {
+    n: 1,
+    icon: Smartphone,
+    actor: "Cliente",
+    title: "Cliente inicia o pagamento",
+    desc: "O cliente inicia um pagamento na loja, escolhendo o método que preferir.",
+  },
+  {
+    n: 2,
+    icon: Store,
+    actor: "Loja",
+    title: "Loja envia a operação ao PAY",
+    desc: "A loja chama a API do PAY, que cria a operação e gera um código único.",
+  },
+  {
+    n: 3,
+    icon: Zap,
+    actor: "PAY",
+    title: "PAY reserva a liquidez",
+    desc: "O PAY encontra um Provedor de Liquidez (LP) disponível e reserva o valor necessário.",
+  },
+  {
+    n: 4,
+    icon: Wallet,
+    actor: "LP",
+    title: "LP fornece os dados de pagamento",
+    desc: "O LP fornece o método e os dados para o cliente efetuar o pagamento.",
+  },
+  {
+    n: 5,
+    icon: CheckCircle2,
+    actor: "LP",
+    title: "Pagamento confirmado",
+    desc: "O cliente realiza o pagamento e o LP verifica e confirma que recebeu o dinheiro.",
+  },
+  {
+    n: 6,
+    icon: CreditCard,
+    actor: "PAY",
+    title: "PAY liquida a operação",
+    desc: "O PAY liquida a operação e adiciona o valor ao saldo da Loja.",
+  },
+  {
+    n: 7,
+    icon: Store,
+    actor: "Loja",
+    title: "Loja recebe a confirmação",
+    desc: "A loja recebe a confirmação através da API ou webhook, em tempo real.",
+  },
+];
+
 const footerCols = [
   {
     title: "Empresa",
