@@ -2,8 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   ArrowUpRight,
+  ArrowDown,
   BookOpen,
   Braces,
+  CheckCircle2,
   Code2,
   CreditCard,
   FileCode2,
@@ -12,6 +14,7 @@ import {
   Repeat,
   ShieldCheck,
   Smartphone,
+  Store,
   Wallet,
   Workflow,
   Zap,
