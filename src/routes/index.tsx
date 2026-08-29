@@ -2,8 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   ArrowUpRight,
+  ArrowDown,
   BookOpen,
   Braces,
+  CheckCircle2,
   Code2,
   CreditCard,
   FileCode2,
@@ -12,6 +14,7 @@ import {
   Repeat,
   ShieldCheck,
   Smartphone,
+  Store,
   Wallet,
   Workflow,
   Zap,
@@ -80,6 +83,58 @@ const advantages = [
   },
 ];
 
+const flowSteps = [
+  {
+    n: 1,
+    icon: Smartphone,
+    actor: "Cliente",
+    title: "Cliente inicia o pagamento",
+    desc: "O cliente inicia um pagamento na loja, escolhendo o método que preferir.",
+  },
+  {
+    n: 2,
+    icon: Store,
+    actor: "Loja",
+    title: "Loja envia a operação ao PAY",
+    desc: "A loja chama a API do PAY, que cria a operação e gera um código único.",
+  },
+  {
+    n: 3,
+    icon: Zap,
+    actor: "PAY",
+    title: "PAY reserva a liquidez",
+    desc: "O PAY encontra um Provedor de Liquidez (LP) disponível e reserva o valor necessário.",
+  },
+  {
+    n: 4,
+    icon: Wallet,
+    actor: "LP",
+    title: "LP fornece os dados de pagamento",
+    desc: "O LP fornece o método e os dados para o cliente efetuar o pagamento.",
+  },
+  {
+    n: 5,
+    icon: CheckCircle2,
+    actor: "LP",
+    title: "Pagamento confirmado",
+    desc: "O cliente realiza o pagamento e o LP verifica e confirma que recebeu o dinheiro.",
+  },
+  {
+    n: 6,
+    icon: CreditCard,
+    actor: "PAY",
+    title: "PAY liquida a operação",
+    desc: "O PAY liquida a operação e adiciona o valor ao saldo da Loja.",
+  },
+  {
+    n: 7,
+    icon: Store,
+    actor: "Loja",
+    title: "Loja recebe a confirmação",
+    desc: "A loja recebe a confirmação através da API ou webhook, em tempo real.",
+  },
+];
+
 const footerCols = [
   {
     title: "Empresa",
@@ -134,6 +189,9 @@ function Index() {
           <nav className="hidden items-center gap-6 text-sm font-medium text-muted-foreground md:flex">
             <a href="#metodos" className="transition-colors hover:text-foreground">
               Métodos
+            </a>
+            <a href="#como-funciona" className="transition-colors hover:text-foreground">
+              Como funciona
             </a>
             <a href="#vantagens" className="transition-colors hover:text-foreground">
               Vantagens
@@ -278,6 +336,74 @@ function Index() {
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{m.desc}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* Como funciona */}
+      <section id="como-funciona" className="bg-secondary/50">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-widest text-primary">
+              Como funciona o PAY
+            </p>
+            <h2 className="font-display mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">
+              PAY é um Gateway de Pagamentos que conecta Cliente, Loja e Provedor de Liquidez.
+            </h2>
+            <p className="mt-4 leading-relaxed text-muted-foreground">
+              Desde o momento em que o cliente inicia o pagamento até à loja receber o saldo,
+              o PAY gere pagamentos, liquidez, verificação e liquidação — tudo numa única API.
+            </p>
+          </div>
+
+          {/* Fluxo compacto */}
+          <div className="mt-10 flex flex-wrap items-center gap-2 text-xs font-semibold sm:text-sm">
+            {["Cliente", "Loja", "PAY", "LP", "Pagamento confirmado", "Liquidação", "Loja recebe saldo"].map(
+              (node, i, arr) => (
+                <span key={node} className="flex items-center gap-2">
+                  <span className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-primary">
+                    {node}
+                  </span>
+                  {i < arr.length - 1 && <ArrowRight className="size-3.5 text-muted-foreground" />}
+                </span>
+              ),
+            )}
+          </div>
+
+          {/* Passos detalhados */}
+          <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {flowSteps.map((step, i) => (
+              <li
+                key={step.n}
+                className="relative rounded-2xl border border-border bg-card p-6 transition-colors hover:border-primary/40"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex size-11 items-center justify-center rounded-xl bg-secondary text-primary">
+                    <step.icon className="size-5" />
+                  </span>
+                  <span className="font-display text-3xl font-bold text-primary/20">
+                    0{step.n}
+                  </span>
+                </div>
+                <p className="mt-4 text-xs font-bold uppercase tracking-widest text-primary">
+                  {step.actor}
+                </p>
+                <h3 className="font-display mt-1 font-bold">{step.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{step.desc}</p>
+                {i < flowSteps.length - 1 && (
+                  <ArrowDown className="absolute -bottom-3 left-1/2 size-5 -translate-x-1/2 text-primary/40 lg:hidden" />
+                )}
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-10 flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-5">
+            <ShieldCheck className="size-6 shrink-0 text-primary" />
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              <span className="font-semibold text-foreground">PAY</span> conecta pagamentos,
+              liquidez, verificação e liquidação — para que a sua loja receba o dinheiro de forma
+              rápida, segura e automática.
+            </p>
+          </div>
         </div>
       </section>
 
