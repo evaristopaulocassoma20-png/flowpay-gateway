@@ -201,13 +201,13 @@ function Index() {
             </a>
           </nav>
           <div className="flex items-center gap-2">
-            <a
-              href="#docs"
+            <Link
+              to="/docs"
               className="hidden items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent sm:inline-flex"
             >
               <BookOpen className="size-4" />
               Docs API
-            </a>
+            </Link>
             <a
               href="#proposta"
               className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.03]"
@@ -242,13 +242,13 @@ function Index() {
               integrar todos os métodos de pagamento com os seus serviços.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <a
-                href="#docs"
+              <Link
+                to="/docs"
                 className="inline-flex items-center gap-2 rounded-xl bg-lime px-5 py-3 text-sm font-bold text-lime-foreground transition-transform hover:scale-[1.03]"
               >
                 Documentação API
                 <ArrowRight className="size-4" />
-              </a>
+              </Link>
               <a
                 href="#proposta"
                 className="inline-flex items-center gap-2 rounded-xl border border-ink-foreground/20 px-5 py-3 text-sm font-semibold transition-colors hover:bg-ink-foreground/10"
@@ -415,13 +415,13 @@ function Index() {
             Transforme a experiência de pagamento dos seus clientes
           </h2>
           <div className="mt-8 flex flex-wrap gap-3">
-            <a
-              href="#docs"
+            <Link
+              to="/docs"
               className="inline-flex items-center gap-2 rounded-xl bg-ink px-5 py-3 text-sm font-bold text-ink-foreground transition-transform hover:scale-[1.03]"
             >
               Documentação API
               <ArrowUpRight className="size-4" />
-            </a>
+            </Link>
             <a
               href="#proposta"
               className="inline-flex items-center gap-2 rounded-xl border border-primary-foreground/30 px-5 py-3 text-sm font-semibold transition-colors hover:bg-primary-foreground/10"
@@ -499,7 +499,7 @@ function Index() {
               Pedir proposta comercial
             </a>
             <Link
-              to="/"
+              to="/docs"
               className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-6 py-3 text-sm font-semibold transition-colors hover:bg-accent"
             >
               <BookOpen className="size-4" />
