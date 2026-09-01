@@ -208,6 +208,13 @@ function Index() {
               <BookOpen className="size-4" />
               Docs API
             </Link>
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+            >
+              Entrar
+            </Link>
+
             <a
               href="#proposta"
               className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.03]"
