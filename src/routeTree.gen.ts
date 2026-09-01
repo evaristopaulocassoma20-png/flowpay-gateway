@@ -15,6 +15,8 @@ import { Route as DocsRouteImport } from './routes/docs'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LpRouteImport } from './routes/lp'
 import { Route as PainelRouteImport } from './routes/painel'
+import { Route as SaberMaisRouteImport } from './routes/saber-mais'
+import { Route as TermosRouteImport } from './routes/termos'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +48,16 @@ const PainelRoute = PainelRouteImport.update({
   path: '/painel',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SaberMaisRoute = SaberMaisRouteImport.update({
+  id: '/saber-mais',
+  path: '/saber-mais',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermosRoute = TermosRouteImport.update({
+  id: '/termos',
+  path: '/termos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -54,6 +66,8 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/lp': typeof LpRoute
   '/painel': typeof PainelRoute
+  '/saber-mais': typeof SaberMaisRoute
+  '/termos': typeof TermosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +76,8 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/lp': typeof LpRoute
   '/painel': typeof PainelRoute
+  '/saber-mais': typeof SaberMaisRoute
+  '/termos': typeof TermosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -71,13 +87,40 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/lp': typeof LpRoute
   '/painel': typeof PainelRoute
+  '/saber-mais': typeof SaberMaisRoute
+  '/termos': typeof TermosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/docs' | '/login' | '/lp' | '/painel'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/docs'
+    | '/login'
+    | '/lp'
+    | '/painel'
+    | '/saber-mais'
+    | '/termos'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/docs' | '/login' | '/lp' | '/painel'
-  id: '__root__' | '/' | '/admin' | '/docs' | '/login' | '/lp' | '/painel'
+  to:
+    | '/'
+    | '/admin'
+    | '/docs'
+    | '/login'
+    | '/lp'
+    | '/painel'
+    | '/saber-mais'
+    | '/termos'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/docs'
+    | '/login'
+    | '/lp'
+    | '/painel'
+    | '/saber-mais'
+    | '/termos'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -87,6 +130,8 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   LpRoute: typeof LpRoute
   PainelRoute: typeof PainelRoute
+  SaberMaisRoute: typeof SaberMaisRoute
+  TermosRoute: typeof TermosRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -133,6 +178,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PainelRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/saber-mais': {
+      id: '/saber-mais'
+      path: '/saber-mais'
+      fullPath: '/saber-mais'
+      preLoaderRoute: typeof SaberMaisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termos': {
+      id: '/termos'
+      path: '/termos'
+      fullPath: '/termos'
+      preLoaderRoute: typeof TermosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -143,6 +202,8 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   LpRoute: LpRoute,
   PainelRoute: PainelRoute,
+  SaberMaisRoute: SaberMaisRoute,
+  TermosRoute: TermosRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
