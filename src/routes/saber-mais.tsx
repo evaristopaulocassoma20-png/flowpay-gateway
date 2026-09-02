@@ -35,8 +35,6 @@ const flow = [
   ["7", "Cliente avalia", "1 a 5 estrelas sobre o desempenho do LP."],
 ];
 
-export default function noop() {}
-
 function SaberMais() {
   return (
     <div className="min-h-screen bg-background">

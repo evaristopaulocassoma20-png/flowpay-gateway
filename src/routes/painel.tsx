@@ -1,21 +1,35 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Star } from "lucide-react";
+import { useState } from "react";
 
 import { Panel, PanelShell, StatCard, StatusBadge, useDemoGuard } from "@/components/painel/shell";
 import { formatKz } from "@/lib/demo-session";
+import {
+  event,
+  formatAgo,
+  lpOffers,
+  minutesLeft,
+  paymentMethods,
+  products,
+  useNegotiations,
+  type Negotiation,
+  type ProductKey,
+} from "@/lib/p2p";
+import { disputeReasons } from "@/lib/rules";
 
 export const Route = createFileRoute("/painel")({
   head: () => ({
     meta: [
-      { title: "Painel da Loja — Cobranças e Liquidações | KwanzaPay" },
+      { title: "Painel da Loja — P2P, cobranças e liquidações | KwanzaPay" },
       {
         name: "description",
         content:
-          "Acompanhe cobranças Multicaixa Express, referências, saldo liquidado e entregas de webhook da sua loja no KwanzaPay.",
+          "Negocie com provedores de liquidez, marque pagamentos, envie comprovativos, abra reclamações e acompanhe cobranças e webhooks da sua loja no KwanzaPay.",
       },
       { property: "og:title", content: "Painel da Loja — KwanzaPay" },
       {
         property: "og:description",
-        content: "Cobranças, saldo, liquidações e webhooks da sua loja num só lugar.",
+        content: "Mercado P2P, negociações, comprovativos, disputas e liquidações da sua loja.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -38,25 +52,440 @@ const webhooks = [
   { event: "charge.created", target: "https://api.loja.ao/hooks/pay", code: 500, at: "08:05:12" },
 ];
 
+function Stars({ value, onSelect }: { value: number; onSelect?: (v: number) => void }) {
+  return (
+    <div className="flex items-center gap-0.5">
+      {[1, 2, 3, 4, 5].map((i) => (
+        <button
+          key={i}
+          type="button"
+          disabled={!onSelect}
+          onClick={() => onSelect?.(i)}
+          aria-label={`${i} estrelas`}
+          className={onSelect ? "transition-transform hover:scale-110" : "cursor-default"}
+        >
+          <Star
+            className={`size-4 ${i <= value ? "fill-primary text-primary" : "text-muted-foreground"}`}
+          />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function ClientePanel() {
   const { session, checked } = useDemoGuard("cliente");
+  const { items, add, update, ready } = useNegotiations();
+
+  const [openOffer, setOpenOffer] = useState<string | null>(null);
+  const [amount, setAmount] = useState("50000");
+  const [product, setProduct] = useState<ProductKey>("payp2p");
+  const [method, setMethod] = useState(paymentMethods[0]);
+  const [proofFor, setProofFor] = useState<string | null>(null);
+  const [proofRef, setProofRef] = useState("");
+  const [proofNote, setProofNote] = useState("");
+  const [proofMethod, setProofMethod] = useState(paymentMethods[0]);
+  const [disputeFor, setDisputeFor] = useState<string | null>(null);
+  const [disputeReason, setDisputeReason] = useState(disputeReasons[0]);
+  const [disputeDetail, setDisputeDetail] = useState("");
+
   if (!checked || !session) return null;
+
+  const open = items.filter((n) => !["CONFIRMADA", "CANCELADA"].includes(n.status));
+  const history = items.filter((n) => ["CONFIRMADA", "CANCELADA"].includes(n.status));
+
+  function startNegotiation(offerId: string) {
+    const offer = lpOffers.find((o) => o.id === offerId);
+    if (!offer) return;
+    const value = Number(amount) || offer.min;
+    if (value < offer.min || value > offer.max) return;
+    const n: Negotiation = {
+      id: `neg_${Math.random().toString(16).slice(2, 6)}`,
+      client: session!.name,
+      lp: offer.lp,
+      product,
+      amount: value,
+      rate: offer.rate,
+      method,
+      windowMinutes: offer.windowMinutes,
+      createdAt: Date.now(),
+      status: "AGUARDA_COMPROVATIVO",
+      events: [
+        event("CLIENTE", `Negociação aberta com ${offer.lp} (${products.find((p) => p.key === product)?.name}).`),
+        event("LP", `Janela de pagamento: ${offer.windowMinutes} minutos.`),
+      ],
+    };
+    add(n);
+    setOpenOffer(null);
+  }
+
+  function sendProof(id: string) {
+    update(id, (n) => ({
+      ...n,
+      status: "COMPROVATIVO_ENVIADO",
+      proof: { method: proofMethod, reference: proofRef, note: proofNote, at: Date.now() },
+      events: [
+        ...n.events,
+        event("CLIENTE", `Marcado como pago via ${proofMethod} (ref. ${proofRef || "s/ referência"}) e comprovativo enviado ao LP.`),
+      ],
+    }));
+    setProofFor(null);
+    setProofRef("");
+    setProofNote("");
+  }
+
+  function openDispute(id: string) {
+    update(id, (n) => ({
+      ...n,
+      status: "DISPUTA",
+      dispute: { reason: disputeReason, detail: disputeDetail, at: Date.now() },
+      events: [
+        ...n.events,
+        event("CLIENTE", `Reclamação aberta: ${disputeReason}.`),
+        event("PAY", "Valor congelado e caso enviado ao Admin."),
+      ],
+    }));
+    setDisputeFor(null);
+    setDisputeDetail("");
+  }
 
   return (
     <PanelShell
       session={session}
       title="Painel da Loja"
-      subtitle="Cobranças, liquidações e entregas de webhook em tempo real."
-      tone="Permissões: cobranças, saldo, webhooks"
+      subtitle="Mercado P2P, negociações com LPs, cobranças, liquidações e webhooks."
+      tone="Permissões: cobranças, P2P, saldo, webhooks"
     >
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Saldo liquidado" value={formatKz(2845000)} hint="Disponível para levantamento" />
         <StatCard label="Em liquidação" value={formatKz(410500)} hint="Confirmado pelo LP" />
-        <StatCard label="Cobranças hoje" value="128" hint="+18% vs. ontem" />
+        <StatCard label="Negociações abertas" value={String(open.length)} hint="Com provedores de liquidez" />
         <StatCard label="Taxa de sucesso" value="96,4%" hint="Últimos 7 dias" />
       </div>
 
-      <Panel title="Cobranças recentes">
+      <Panel title="Produtos disponíveis para pagamento">
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {products.map((p) => (
+            <button
+              key={p.key}
+              onClick={() => setProduct(p.key)}
+              className={`rounded-lg border p-4 text-left transition-colors ${
+                product === p.key ? "border-primary bg-primary/5" : "border-border hover:bg-accent"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-sm font-semibold">{p.name}</span>
+                <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] text-accent-foreground">
+                  {p.badge}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">{p.tagline}</p>
+            </button>
+          ))}
+        </div>
+        <p className="mt-4 text-xs text-muted-foreground">
+          Produto seleccionado para novas negociações:{" "}
+          <strong className="text-foreground">{products.find((p) => p.key === product)?.name}</strong>.{" "}
+          <Link to="/saber-mais" className="underline">
+            Saber mais
+          </Link>
+        </p>
+      </Panel>
+
+      <Panel title="Mercado de Provedores de Liquidez">
+        <div className="space-y-3">
+          {lpOffers.map((o) => (
+            <div key={o.id} className="rounded-lg border border-border p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="font-medium">{o.lp}</p>
+                    <span
+                      className={`size-2 rounded-full ${o.online ? "bg-primary" : "bg-muted-foreground/40"}`}
+                      title={o.online ? "Online" : "Offline"}
+                    />
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1">
+                      <Stars value={Math.round(o.rating)} /> {o.rating.toFixed(1)} · {o.trades} operações
+                    </span>
+                    <span>Confirma em {o.avgConfirm}</span>
+                    <span>Janela {o.windowMinutes} min</span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {o.methods.map((m) => (
+                      <span key={m} className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                        {m}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <p className="font-display text-lg font-bold">{o.rate.toFixed(2)}%</p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatKz(o.min)} – {formatKz(o.max)}
+                  </p>
+                  <button
+                    onClick={() => {
+                      setOpenOffer(openOffer === o.id ? null : o.id);
+                      setMethod(o.methods[0]);
+                    }}
+                    disabled={!o.online}
+                    className="mt-2 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-40"
+                  >
+                    {o.online ? "Negociar" : "Indisponível"}
+                  </button>
+                </div>
+              </div>
+
+              {openOffer === o.id ? (
+                <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-3">
+                  <div>
+                    <label className="text-xs text-muted-foreground">Valor (Kz)</label>
+                    <input
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
+                      className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground">Método de pagamento</label>
+                    <select
+                      value={method}
+                      onChange={(e) => setMethod(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    >
+                      {o.methods.map((m) => (
+                        <option key={m}>{m}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex items-end">
+                    <button
+                      onClick={() => startNegotiation(o.id)}
+                      className="w-full rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground"
+                    >
+                      Abrir negociação
+                    </button>
+                  </div>
+                  <p className="text-xs text-muted-foreground sm:col-span-3">
+                    Taxa {o.rate.toFixed(2)}% · recebe aproximadamente{" "}
+                    {formatKz(Math.round((Number(amount) || 0) * (1 - o.rate / 100)))}. Tem{" "}
+                    {o.windowMinutes} minutos para pagar e no mínimo mais 5 minutos para enviar o
+                    comprovativo.
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </Panel>
+
+      <Panel title="As minhas negociações">
+        {!ready ? null : open.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Sem negociações abertas.</p>
+        ) : (
+          <ul className="space-y-4">
+            {open.map((n) => (
+              <li key={n.id} className="rounded-lg border border-border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-medium">
+                      {n.lp} · {formatKz(n.amount)}
+                    </p>
+                    <p className="font-mono-code text-xs text-muted-foreground">
+                      {n.id} · {products.find((p) => p.key === n.product)?.name} · {n.method} · taxa{" "}
+                      {n.rate.toFixed(2)}%
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <StatusBadge status={n.status === "AGUARDA_COMPROVATIVO" ? "PENDENTE" : n.status === "DISPUTA" ? "RISK_REVIEW" : "PAGO"} />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {n.status === "AGUARDA_COMPROVATIVO"
+                        ? `Faltam ${minutesLeft(n)} min para pagar`
+                        : formatAgo(n.createdAt)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {n.status === "AGUARDA_COMPROVATIVO" ? (
+                    <>
+                      <button
+                        onClick={() => {
+                          setProofFor(proofFor === n.id ? null : n.id);
+                          setProofMethod(n.method);
+                        }}
+                        className="rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"
+                      >
+                        Marcar como pago + comprovativo
+                      </button>
+                      <button
+                        onClick={() =>
+                          update(n.id, (x) => ({
+                            ...x,
+                            status: "CANCELADA",
+                            events: [...x.events, event("CLIENTE", "Negociação cancelada pelo cliente antes do pagamento.")],
+                          }))
+                        }
+                        className="rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-accent"
+                      >
+                        Cancelar negociação
+                      </button>
+                    </>
+                  ) : null}
+                  {n.status === "COMPROVATIVO_ENVIADO" ? (
+                    <button
+                      onClick={() => setDisputeFor(disputeFor === n.id ? null : n.id)}
+                      className="rounded-md border border-destructive/40 px-3 py-2 text-xs font-medium text-destructive hover:bg-destructive/10"
+                    >
+                      Reclamar atraso / burla
+                    </button>
+                  ) : null}
+                  {n.status === "DISPUTA" ? (
+                    <span className="rounded-md bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+                      Em arbitragem do Admin — valor congelado
+                    </span>
+                  ) : null}
+                  {n.status !== "AGUARDA_COMPROVATIVO" ? (
+                    <span className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                      Já não é possível cancelar depois de marcar como pago
+                    </span>
+                  ) : null}
+                </div>
+
+                {proofFor === n.id ? (
+                  <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-3">
+                    <div>
+                      <label className="text-xs text-muted-foreground">Método utilizado</label>
+                      <select
+                        value={proofMethod}
+                        onChange={(e) => setProofMethod(e.target.value)}
+                        className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                      >
+                        {paymentMethods.map((m) => (
+                          <option key={m}>{m}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground">Referência / talão</label>
+                      <input
+                        value={proofRef}
+                        onChange={(e) => setProofRef(e.target.value)}
+                        placeholder="Ex.: BAI-9928471"
+                        className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground">Nota ao LP</label>
+                      <input
+                        value={proofNote}
+                        onChange={(e) => setProofNote(e.target.value)}
+                        placeholder="Pago às 09:12"
+                        className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div className="sm:col-span-3 flex flex-wrap items-center gap-3">
+                      <label className="rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+                        Anexar comprovativo (imagem ou PDF)
+                        <input type="file" className="ml-2 text-xs" />
+                      </label>
+                      <button
+                        onClick={() => sendProof(n.id)}
+                        className="rounded-md bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+                      >
+                        Enviar ao LP
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {disputeFor === n.id ? (
+                  <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-3">
+                    <div>
+                      <label className="text-xs text-muted-foreground">Motivo</label>
+                      <select
+                        value={disputeReason}
+                        onChange={(e) => setDisputeReason(e.target.value)}
+                        className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                      >
+                        {disputeReasons.map((r) => (
+                          <option key={r}>{r}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="text-xs text-muted-foreground">Descrição</label>
+                      <input
+                        value={disputeDetail}
+                        onChange={(e) => setDisputeDetail(e.target.value)}
+                        placeholder="O LP não confirmou o pagamento há mais de 30 minutos."
+                        className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <button
+                      onClick={() => openDispute(n.id)}
+                      className="rounded-md bg-destructive px-4 py-2 text-xs font-semibold text-destructive-foreground sm:col-span-3 sm:w-fit"
+                    >
+                      Abrir reclamação
+                    </button>
+                  </div>
+                ) : null}
+
+                <ul className="mt-4 space-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
+                  {n.events.slice(-4).map((e, i) => (
+                    <li key={i}>
+                      <span className="font-medium text-foreground">{e.actor}</span> · {e.text} ·{" "}
+                      {formatAgo(e.at)}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <Panel title="Histórico e avaliação de LPs">
+        {history.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Sem operações concluídas.</p>
+        ) : (
+          <ul className="space-y-3">
+            {history.map((n) => (
+              <li key={n.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4">
+                <div>
+                  <p className="text-sm font-medium">
+                    {n.lp} · {formatKz(n.amount)}
+                  </p>
+                  <p className="font-mono-code text-xs text-muted-foreground">
+                    {n.id} · {n.status} · {formatAgo(n.createdAt)}
+                  </p>
+                </div>
+                {n.status === "CONFIRMADA" ? (
+                  <div className="text-right">
+                    <p className="text-xs text-muted-foreground">Desempenho do LP</p>
+                    <Stars
+                      value={n.rating ?? 0}
+                      onSelect={(v) =>
+                        update(n.id, (x) => ({
+                          ...x,
+                          rating: v,
+                          events: [...x.events, event("CLIENTE", `Avaliação: ${v} estrelas.`)],
+                        }))
+                      }
+                    />
+                  </div>
+                ) : (
+                  <StatusBadge status="EXPIRADO" />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <Panel title="Cobranças recentes (API)">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>

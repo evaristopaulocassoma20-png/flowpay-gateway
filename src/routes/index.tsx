@@ -199,7 +199,14 @@ function Index() {
             <a href="#docs" className="transition-colors hover:text-foreground">
               Documentação
             </a>
+            <Link to="/saber-mais" className="transition-colors hover:text-foreground">
+              Saber mais
+            </Link>
+            <Link to="/termos" className="transition-colors hover:text-foreground">
+              Termos
+            </Link>
           </nav>
+
           <div className="flex items-center gap-2">
             <Link
               to="/docs"
