@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Star } from "lucide-react";
+import { Loader2, Star } from "lucide-react";
 import { useState } from "react";
 
 import { Panel, PanelShell, StatCard, StatusBadge, useDemoGuard } from "@/components/painel/shell";
@@ -12,6 +12,7 @@ import {
   paymentMethods,
   products,
   useNegotiations,
+  type LpOffer,
   type Negotiation,
   type ProductKey,
 } from "@/lib/p2p";
@@ -77,7 +78,8 @@ function ClientePanel() {
   const { session, checked } = useDemoGuard("cliente");
   const { items, add, update, ready } = useNegotiations();
 
-  const [openOffer, setOpenOffer] = useState<string | null>(null);
+  const [step, setStep] = useState<"metodo" | "valor" | "procura" | "lp">("metodo");
+  const [matched, setMatched] = useState<LpOffer | null>(null);
   const [amount, setAmount] = useState("50000");
   const [product, setProduct] = useState<ProductKey>("payp2p");
   const [method, setMethod] = useState(paymentMethods[0]!);
@@ -94,30 +96,50 @@ function ClientePanel() {
   const open = items.filter((n) => !["CONFIRMADA", "CANCELADA"].includes(n.status));
   const history = items.filter((n) => ["CONFIRMADA", "CANCELADA"].includes(n.status));
 
-  function startNegotiation(offerId: string) {
-    const offer = lpOffers.find((o) => o.id === offerId);
-    if (!offer) return;
-    const value = Number(amount) || offer.min;
-    if (value < offer.min || value > offer.max) return;
-    const n: Negotiation = {
-      id: `neg_${Math.random().toString(16).slice(2, 6)}`,
-      client: session!.name,
-      lp: offer.lp,
-      product,
-      amount: value,
-      rate: offer.rate,
-      method,
-      windowMinutes: offer.windowMinutes,
-      createdAt: Date.now(),
-      status: "AGUARDA_COMPROVATIVO",
-      events: [
-        event("CLIENTE", `Negociação aberta com ${offer.lp} (${products.find((p) => p.key === product)?.name}).`),
-        event("LP", `Janela de pagamento: ${offer.windowMinutes} minutos.`),
-      ],
-    };
-    add(n);
-    setOpenOffer(null);
+  function depositNumber(id: string, m: string) {
+    const digits = Array.from(id).reduce((a, c) => a + c.charCodeAt(0), 0);
+    if (m.includes("USDT")) return `TRC20 · TJ${digits}kZ9f2ax8QmPd${digits % 97}`;
+    if (m.includes("UNITEL") || m.includes("Multicaixa")) return `9${(900000000 + (digits % 89999999)).toString()}`;
+    return `AO06 0040 ${digits % 9999} ${(digits * 7) % 9999} ${(digits * 13) % 9999} ${digits % 99}`;
   }
+
+  function searchLp() {
+    const value = Number(amount) || 0;
+    setStep("procura");
+    setMatched(null);
+    window.setTimeout(() => {
+      const pool = lpOffers.filter(
+        (o) => o.online && o.methods.includes(method) && value >= o.min && value <= o.max,
+      );
+      const offer = (pool.length ? pool : lpOffers.filter((o) => o.online))[
+        Math.floor(Math.random() * (pool.length || lpOffers.filter((o) => o.online).length))
+      ];
+      if (!offer) {
+        setStep("valor");
+        return;
+      }
+      const n: Negotiation = {
+        id: `neg_${Math.random().toString(16).slice(2, 6)}`,
+        client: session!.name,
+        lp: offer.lp,
+        product,
+        amount: value,
+        rate: offer.rate,
+        method,
+        windowMinutes: offer.windowMinutes,
+        createdAt: Date.now(),
+        status: "AGUARDA_COMPROVATIVO",
+        events: [
+          event("CLIENTE", `Pedido de ${products.find((p) => p.key === product)?.name} via ${method}.`),
+          event("LP", `${offer.lp} aceitou o pedido. Janela de pagamento: ${offer.windowMinutes} minutos.`),
+        ],
+      };
+      add(n);
+      setMatched(offer);
+      setStep("lp");
+    }, 2200);
+  }
+
 
   function sendProof(id: string) {
     update(id, (n) => ({
@@ -192,94 +214,137 @@ function ClientePanel() {
         </p>
       </Panel>
 
-      <Panel title="Mercado de Provedores de Liquidez">
-        <div className="space-y-3">
-          {lpOffers.map((o) => (
-            <div key={o.id} className="rounded-lg border border-border p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-medium">{o.lp}</p>
-                    <span
-                      className={`size-2 rounded-full ${o.online ? "bg-primary" : "bg-muted-foreground/40"}`}
-                      title={o.online ? "Online" : "Offline"}
-                    />
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1">
-                      <Stars value={Math.round(o.rating)} /> {o.rating.toFixed(1)} · {o.trades} operações
-                    </span>
-                    <span>Confirma em {o.avgConfirm}</span>
-                    <span>Janela {o.windowMinutes} min</span>
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {o.methods.map((m) => (
-                      <span key={m} className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-                        {m}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="font-display text-lg font-bold">{o.rate.toFixed(2)}%</p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatKz(o.min)} – {formatKz(o.max)}
-                  </p>
-                  <button
-                    onClick={() => {
-                      setOpenOffer(openOffer === o.id ? null : o.id);
-                      setMethod(o.methods[0]!);
-                    }}
-                    disabled={!o.online}
-                    className="mt-2 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-40"
-                  >
-                    {o.online ? "Negociar" : "Indisponível"}
-                  </button>
-                </div>
-              </div>
-
-              {openOffer === o.id ? (
-                <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-3">
-                  <div>
-                    <label className="text-xs text-muted-foreground">Valor (Kz)</label>
-                    <input
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
-                      className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground">Método de pagamento</label>
-                    <select
-                      value={method}
-                      onChange={(e) => setMethod(e.target.value)}
-                      className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-                    >
-                      {o.methods.map((m) => (
-                        <option key={m}>{m}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="flex items-end">
-                    <button
-                      onClick={() => startNegotiation(o.id)}
-                      className="w-full rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground"
-                    >
-                      Abrir negociação
-                    </button>
-                  </div>
-                  <p className="text-xs text-muted-foreground sm:col-span-3">
-                    Taxa {o.rate.toFixed(2)}% · recebe aproximadamente{" "}
-                    {formatKz(Math.round((Number(amount) || 0) * (1 - o.rate / 100)))}. Tem{" "}
-                    {o.windowMinutes} minutos para pagar e no mínimo mais 5 minutos para enviar o
-                    comprovativo.
-                  </p>
-                </div>
-              ) : null}
+      <Panel title="Carregar conta / novo pagamento">
+        {step === "metodo" ? (
+          <div>
+            <p className="text-sm text-muted-foreground">
+              Escolha o método de carregamento ou pagamento. Se o pagamento partir de uma loja, o
+              valor vem já preenchido com o preço do produto.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {paymentMethods.map((m) => (
+                <button
+                  key={m}
+                  onClick={() => {
+                    setMethod(m);
+                    setStep("valor");
+                  }}
+                  className="rounded-lg border border-border p-4 text-left text-sm font-medium transition-colors hover:border-primary hover:bg-primary/5"
+                >
+                  {m}
+                </button>
+              ))}
             </div>
-          ))}
-        </div>
+          </div>
+        ) : null}
+
+        {step === "valor" ? (
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="sm:col-span-3 text-sm text-muted-foreground">
+              Método seleccionado: <strong className="text-foreground">{method}</strong> ·{" "}
+              <button onClick={() => setStep("metodo")} className="underline">
+                alterar
+              </button>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-xs text-muted-foreground">Valor a carregar (Kz)</label>
+              <input
+                value={amount}
+                onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
+                inputMode="numeric"
+                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="flex items-end">
+              <button
+                onClick={searchLp}
+                disabled={!Number(amount)}
+                className="w-full rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
+              >
+                Continuar
+              </button>
+            </div>
+            <p className="sm:col-span-3 text-xs text-muted-foreground">
+              Produto: {products.find((p) => p.key === product)?.name}. Depois de confirmar, o PAY
+              procura automaticamente um provedor de liquidez disponível.
+            </p>
+          </div>
+        ) : null}
+
+        {step === "procura" ? (
+          <div className="flex flex-col items-center gap-4 py-10 text-center">
+            <span className="relative flex size-16 items-center justify-center">
+              <span className="absolute inline-flex size-16 animate-ping rounded-full bg-primary/30" />
+              <span className="absolute inline-flex size-12 animate-pulse rounded-full bg-primary/20" />
+              <Loader2 className="relative size-8 animate-spin text-primary" />
+            </span>
+            <div>
+              <p className="font-display text-sm font-semibold">A procurar provedor de liquidez…</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {formatKz(Number(amount) || 0)} · {method}. Assim que um LP aceitar, receberá os
+                dados para pagamento.
+              </p>
+            </div>
+            <button
+              onClick={() => setStep("valor")}
+              className="rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent"
+            >
+              Cancelar procura
+            </button>
+          </div>
+        ) : null}
+
+        {step === "lp" && matched ? (
+          <div className="rounded-lg border border-primary/40 bg-primary/5 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-display text-sm font-semibold">LP encontrado — pedido aceite</p>
+                <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                  <Stars value={Math.round(matched.rating)} /> {matched.rating.toFixed(1)} ·{" "}
+                  {matched.trades} operações · confirma em {matched.avgConfirm}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="font-display text-lg font-bold">{formatKz(Number(amount) || 0)}</p>
+                <p className="text-xs text-muted-foreground">
+                  Taxa {matched.rate.toFixed(2)}% · janela {matched.windowMinutes} min
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-md border border-border bg-background p-3">
+                <p className="text-xs text-muted-foreground">Método</p>
+                <p className="text-sm font-medium">{method}</p>
+              </div>
+              <div className="rounded-md border border-border bg-background p-3">
+                <p className="text-xs text-muted-foreground">Número para depósito</p>
+                <p className="font-mono-code text-sm font-medium">{depositNumber(matched.id, method)}</p>
+              </div>
+              <div className="rounded-md border border-border bg-background p-3 sm:col-span-2">
+                <p className="text-xs text-muted-foreground">Titular</p>
+                <p className="text-sm font-medium">{matched.lp} · KwanzaPay Liquidez</p>
+              </div>
+            </div>
+
+            <p className="mt-3 text-xs text-muted-foreground">
+              Faça o pagamento para este número e marque como pago em “As minhas negociações”. Após a
+              verificação do comprovativo, o valor é reflectido na sua conta PAY.
+            </p>
+
+            <button
+              onClick={() => {
+                setStep("metodo");
+                setMatched(null);
+              }}
+              className="mt-4 rounded-md bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+            >
+              Já enviei — ir para a negociação
+            </button>
+          </div>
+        ) : null}
       </Panel>
+
 
       <Panel title="As minhas negociações">
         {!ready ? null : open.length === 0 ? (
