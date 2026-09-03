@@ -80,13 +80,13 @@ function ClientePanel() {
   const [openOffer, setOpenOffer] = useState<string | null>(null);
   const [amount, setAmount] = useState("50000");
   const [product, setProduct] = useState<ProductKey>("payp2p");
-  const [method, setMethod] = useState(paymentMethods[0]);
+  const [method, setMethod] = useState(paymentMethods[0]!);
   const [proofFor, setProofFor] = useState<string | null>(null);
   const [proofRef, setProofRef] = useState("");
   const [proofNote, setProofNote] = useState("");
-  const [proofMethod, setProofMethod] = useState(paymentMethods[0]);
+  const [proofMethod, setProofMethod] = useState(paymentMethods[0]!);
   const [disputeFor, setDisputeFor] = useState<string | null>(null);
-  const [disputeReason, setDisputeReason] = useState(disputeReasons[0]);
+  const [disputeReason, setDisputeReason] = useState(disputeReasons[0]!);
   const [disputeDetail, setDisputeDetail] = useState("");
 
   if (!checked || !session) return null;
@@ -228,7 +228,7 @@ function ClientePanel() {
                   <button
                     onClick={() => {
                       setOpenOffer(openOffer === o.id ? null : o.id);
-                      setMethod(o.methods[0]);
+                      setMethod(o.methods[0]!);
                     }}
                     disabled={!o.online}
                     className="mt-2 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-40"
