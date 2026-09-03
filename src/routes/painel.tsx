@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Star } from "lucide-react";
+import { Loader2, Star } from "lucide-react";
 import { useState } from "react";
 
 import { Panel, PanelShell, StatCard, StatusBadge, useDemoGuard } from "@/components/painel/shell";
@@ -12,6 +12,7 @@ import {
   paymentMethods,
   products,
   useNegotiations,
+  type LpOffer,
   type Negotiation,
   type ProductKey,
 } from "@/lib/p2p";
