@@ -77,7 +77,8 @@ function ClientePanel() {
   const { session, checked } = useDemoGuard("cliente");
   const { items, add, update, ready } = useNegotiations();
 
-  const [openOffer, setOpenOffer] = useState<string | null>(null);
+  const [step, setStep] = useState<"metodo" | "valor" | "procura" | "lp">("metodo");
+  const [matched, setMatched] = useState<LpOffer | null>(null);
   const [amount, setAmount] = useState("50000");
   const [product, setProduct] = useState<ProductKey>("payp2p");
   const [method, setMethod] = useState(paymentMethods[0]!);
@@ -94,30 +95,50 @@ function ClientePanel() {
   const open = items.filter((n) => !["CONFIRMADA", "CANCELADA"].includes(n.status));
   const history = items.filter((n) => ["CONFIRMADA", "CANCELADA"].includes(n.status));
 
-  function startNegotiation(offerId: string) {
-    const offer = lpOffers.find((o) => o.id === offerId);
-    if (!offer) return;
-    const value = Number(amount) || offer.min;
-    if (value < offer.min || value > offer.max) return;
-    const n: Negotiation = {
-      id: `neg_${Math.random().toString(16).slice(2, 6)}`,
-      client: session!.name,
-      lp: offer.lp,
-      product,
-      amount: value,
-      rate: offer.rate,
-      method,
-      windowMinutes: offer.windowMinutes,
-      createdAt: Date.now(),
-      status: "AGUARDA_COMPROVATIVO",
-      events: [
-        event("CLIENTE", `Negociação aberta com ${offer.lp} (${products.find((p) => p.key === product)?.name}).`),
-        event("LP", `Janela de pagamento: ${offer.windowMinutes} minutos.`),
-      ],
-    };
-    add(n);
-    setOpenOffer(null);
+  function depositNumber(id: string, m: string) {
+    const digits = Array.from(id).reduce((a, c) => a + c.charCodeAt(0), 0);
+    if (m.includes("USDT")) return `TRC20 · TJ${digits}kZ9f2ax8QmPd${digits % 97}`;
+    if (m.includes("UNITEL") || m.includes("Multicaixa")) return `9${(900000000 + (digits % 89999999)).toString()}`;
+    return `AO06 0040 ${digits % 9999} ${(digits * 7) % 9999} ${(digits * 13) % 9999} ${digits % 99}`;
   }
+
+  function searchLp() {
+    const value = Number(amount) || 0;
+    setStep("procura");
+    setMatched(null);
+    window.setTimeout(() => {
+      const pool = lpOffers.filter(
+        (o) => o.online && o.methods.includes(method) && value >= o.min && value <= o.max,
+      );
+      const offer = (pool.length ? pool : lpOffers.filter((o) => o.online))[
+        Math.floor(Math.random() * (pool.length || lpOffers.filter((o) => o.online).length))
+      ];
+      if (!offer) {
+        setStep("valor");
+        return;
+      }
+      const n: Negotiation = {
+        id: `neg_${Math.random().toString(16).slice(2, 6)}`,
+        client: session!.name,
+        lp: offer.lp,
+        product,
+        amount: value,
+        rate: offer.rate,
+        method,
+        windowMinutes: offer.windowMinutes,
+        createdAt: Date.now(),
+        status: "AGUARDA_COMPROVATIVO",
+        events: [
+          event("CLIENTE", `Pedido de ${products.find((p) => p.key === product)?.name} via ${method}.`),
+          event("LP", `${offer.lp} aceitou o pedido. Janela de pagamento: ${offer.windowMinutes} minutos.`),
+        ],
+      };
+      add(n);
+      setMatched(offer);
+      setStep("lp");
+    }, 2200);
+  }
+
 
   function sendProof(id: string) {
     update(id, (n) => ({
