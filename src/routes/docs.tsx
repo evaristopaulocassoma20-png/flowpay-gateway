@@ -201,7 +201,7 @@ function Docs() {
         </aside>
 
         {/* Content */}
-        <main className="max-w-3xl space-y-20">
+        <main className="min-w-0 max-w-3xl space-y-20">
           {/* Introdução */}
           <section>
             <SectionHeading
@@ -218,7 +218,7 @@ function Docs() {
               ].map(([k, v]) => (
                 <div key={k} className="rounded-xl border border-border bg-card p-4">
                   <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{k}</p>
-                  <p className="font-mono-code mt-1.5 text-sm font-semibold">{v}</p>
+                  <p className="font-mono-code mt-1.5 break-all text-sm font-semibold">{v}</p>
                 </div>
               ))}
             </div>
