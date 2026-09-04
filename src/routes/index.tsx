@@ -186,7 +186,7 @@ function Index() {
               Kwanza<span className="text-primary">Pay</span>
             </span>
           </a>
-          <nav className="hidden items-center gap-6 text-sm font-medium text-muted-foreground md:flex">
+          <nav className="hidden items-center gap-6 text-sm font-medium text-muted-foreground lg:flex">
             <a href="#metodos" className="transition-colors hover:text-foreground">
               Métodos
             </a>
