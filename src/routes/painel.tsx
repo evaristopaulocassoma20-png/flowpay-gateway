@@ -101,14 +101,16 @@ function ClientePanel() {
   const { items, add, update, ready } = useNegotiations();
 
   const [tab, setTab] = useState("inicio");
-  const [step, setStep] = useState<"metodo" | "valor" | "procura" | "lp">("metodo");
+  const [step, setStep] = useState<"forma" | "metodo" | "valor" | "procura" | "lp">("forma");
   const [matched, setMatched] = useState<LpOffer | null>(null);
   const [amount, setAmount] = useState("50000");
   const [product, setProduct] = useState<ProductKey>("payp2p");
   const [method, setMethod] = useState(paymentMethods[0]!);
+  const [wStep, setWStep] = useState<"forma" | "destino" | "valor" | "rever" | "feito">("forma");
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [withdrawMethod, setWithdrawMethod] = useState(paymentMethods[1]!);
-  const [withdrawDone, setWithdrawDone] = useState<string | null>(null);
+  const [withdrawDest, setWithdrawDest] = useState("");
+  const [moreView, setMoreView] = useState<string | null>(null);
   const [proofFor, setProofFor] = useState<string | null>(null);
   const [proofRef, setProofRef] = useState("");
   const [proofNote, setProofNote] = useState("");
@@ -301,88 +303,108 @@ function ClientePanel() {
       ) : null}
 
       {tab === "adicionar" ? (
-        <>
-          <WalletCard title="Escolha o produto">
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {products.map((p) => (
-                <button
-                  key={p.key}
-                  onClick={() => setProduct(p.key)}
-                  className={`rounded-xl border p-4 text-left transition-colors ${
-                    product === p.key
-                      ? "border-lime bg-lime/10"
-                      : "border-ink-foreground/15 hover:bg-ink-foreground/5"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-sm font-semibold">{p.name}</span>
-                    <span className="rounded-full bg-ink-foreground/10 px-2 py-0.5 text-[11px] text-ink-foreground/70">
-                      {p.badge}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-ink-foreground/60">{p.tagline}</p>
-                </button>
-              ))}
-            </div>
-          </WalletCard>
-
-          <WalletCard title="Carregar conta / pagar">
-            {step === "metodo" ? (
-              <div>
+        <WalletCard title="Depositar">
+          <StepFlow
+            steps={["Forma de depósito", "Método de pagamento", "Valor", "Procura de LP", "Dados para pagar"]}
+            current={depositIndex}
+            onBack={
+              step === "forma" || step === "lp"
+                ? undefined
+                : () => setStep(step === "metodo" ? "forma" : step === "valor" ? "metodo" : "valor")
+            }
+          >
+            {step === "forma" ? (
+              <div className="space-y-2.5">
                 <p className="text-sm text-ink-foreground/60">
-                  Escolha o método de pagamento. Se o pagamento partir de uma loja, o valor vem já
-                  preenchido com o preço do produto.
+                  Primeiro escolha como quer depositar. Só depois aparecem as opções seguintes.
                 </p>
-                <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-                  {paymentMethods.map((m) => (
-                    <button
-                      key={m}
-                      onClick={() => {
-                        setMethod(m);
-                        setStep("valor");
-                      }}
-                      className="rounded-xl border border-ink-foreground/15 p-4 text-left text-sm font-medium transition-colors hover:border-lime hover:bg-lime/10"
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
+                {products.map((p) => (
+                  <OptionRow
+                    key={p.key}
+                    title={p.name}
+                    desc={p.tagline}
+                    badge={p.badge}
+                    selected={product === p.key}
+                    onClick={() => {
+                      setProduct(p.key);
+                      setStep("metodo");
+                    }}
+                  />
+                ))}
+              </div>
+            ) : null}
+
+            {step === "metodo" ? (
+              <div className="space-y-2.5">
+                <p className="text-sm text-ink-foreground/60">
+                  {products.find((p) => p.key === product)?.name} · escolha o método de pagamento que
+                  vai utilizar.
+                </p>
+                {paymentMethods.map((m) => (
+                  <OptionRow
+                    key={m}
+                    title={m}
+                    selected={method === m}
+                    onClick={() => {
+                      setMethod(m);
+                      setStep("valor");
+                    }}
+                  />
+                ))}
               </div>
             ) : null}
 
             {step === "valor" ? (
-              <div className="space-y-3">
-                <p className="text-sm text-ink-foreground/60">
-                  Método: <strong className="text-ink-foreground">{method}</strong> ·{" "}
-                  <button onClick={() => setStep("metodo")} className="text-lime underline">
-                    alterar
-                  </button>
-                </p>
+              <div className="space-y-4">
+                <div className="rounded-xl border border-ink-foreground/15 bg-ink-foreground/5 p-4">
+                  <InfoRow label="Forma" value={products.find((p) => p.key === product)?.name ?? ""} />
+                  <InfoRow label="Método" value={method} />
+                </div>
                 <div>
-                  <label className="text-xs text-ink-foreground/50">Valor (Kz)</label>
+                  <label className="text-xs text-ink-foreground/50">Valor a depositar (Kz)</label>
                   <input
                     value={amount}
                     onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
                     inputMode="numeric"
                     className={`mt-1 ${walletInput()}`}
                   />
+                  <p className="mt-2 text-xs text-ink-foreground/50">
+                    Se o pagamento partir de uma loja, este valor já vem preenchido com o preço do
+                    produto.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {[10000, 25000, 50000, 100000].map((v) => (
+                    <button
+                      key={v}
+                      onClick={() => setAmount(String(v))}
+                      className="rounded-full border border-ink-foreground/20 px-3 py-1.5 text-xs transition-colors hover:border-lime hover:text-lime"
+                    >
+                      {formatKz(v)}
+                    </button>
+                  ))}
                 </div>
                 <WalletButton onClick={searchLp} disabled={!Number(amount)}>
-                  Continuar
+                  Procurar provedor
                 </WalletButton>
-                <p className="text-xs text-ink-foreground/50">
-                  Produto: {products.find((p) => p.key === product)?.name}. O PAY procura
-                  automaticamente um provedor de liquidez disponível.
-                </p>
               </div>
             ) : null}
 
             {step === "procura" ? (
-              <div className="flex flex-col items-center gap-4 py-10 text-center">
-                <span className="relative flex size-16 items-center justify-center">
-                  <span className="absolute inline-flex size-16 animate-ping rounded-full bg-lime/30" />
-                  <span className="absolute inline-flex size-12 animate-pulse rounded-full bg-lime/20" />
-                  <Loader2 className="relative size-8 animate-spin text-lime" />
+              <div className="flex flex-col items-center gap-5 py-10 text-center">
+                <span className="relative flex size-20 items-center justify-center">
+                  <span className="absolute size-16 rounded-full bg-lime/25 animate-radar" />
+                  <span
+                    className="absolute size-16 rounded-full bg-lime/20 animate-radar"
+                    style={{ animationDelay: "0.6s" }}
+                  />
+                  <span
+                    className="absolute size-16 rounded-full bg-lime/15 animate-radar"
+                    style={{ animationDelay: "1.2s" }}
+                  />
+                  <span className="relative flex size-14 items-center justify-center rounded-full bg-lime/15">
+                    <Loader2 className="size-7 animate-spin text-lime" />
+                  </span>
                 </span>
                 <div>
                   <p className="font-display text-sm font-semibold">A procurar provedor de liquidez…</p>
@@ -400,9 +422,9 @@ function ClientePanel() {
             {step === "lp" && matched ? (
               <div className="rounded-xl border border-lime/40 bg-lime/5 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-display text-sm font-semibold">LP encontrado — pedido aceite</p>
-                    <p className="mt-1 flex items-center gap-2 text-xs text-ink-foreground/60">
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-foreground/60">
                       <Stars value={Math.round(matched.rating)} /> {matched.rating.toFixed(1)} ·{" "}
                       {matched.trades} operações · confirma em {matched.avgConfirm}
                     </p>
@@ -415,21 +437,13 @@ function ClientePanel() {
                   </div>
                 </div>
 
-                <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-                  <div className="rounded-lg border border-ink-foreground/15 bg-ink p-3">
-                    <p className="text-xs text-ink-foreground/50">Método</p>
-                    <p className="text-sm font-medium">{method}</p>
-                  </div>
-                  <div className="rounded-lg border border-ink-foreground/15 bg-ink p-3">
-                    <p className="text-xs text-ink-foreground/50">Número para depósito</p>
-                    <p className="font-mono-code text-sm font-medium">
-                      {depositNumber(matched.id, method)}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-ink-foreground/15 bg-ink p-3 sm:col-span-2">
-                    <p className="text-xs text-ink-foreground/50">Titular</p>
-                    <p className="text-sm font-medium">{matched.lp} · KwanzaPay Liquidez</p>
-                  </div>
+                <div className="mt-4 rounded-lg border border-ink-foreground/15 bg-ink px-4">
+                  <InfoRow label="Método" value={method} />
+                  <InfoRow
+                    label="Número para depósito"
+                    value={<span className="font-mono-code">{depositNumber(matched.id, method)}</span>}
+                  />
+                  <InfoRow label="Titular" value={`${matched.lp} · KwanzaPay Liquidez`} />
                 </div>
 
                 <p className="mt-3 text-xs text-ink-foreground/50">
@@ -437,68 +451,162 @@ function ClientePanel() {
                   verificação, o valor é reflectido na sua conta PAY.
                 </p>
 
-                <div className="mt-4">
+                <div className="mt-4 flex flex-wrap gap-2">
                   <WalletButton
                     onClick={() => {
-                      setStep("metodo");
+                      setStep("forma");
                       setMatched(null);
                       setTab("caixa");
                     }}
                   >
                     Já enviei — ir para a negociação
                   </WalletButton>
+                  <WalletButton
+                    variant="ghost"
+                    onClick={() => {
+                      setStep("forma");
+                      setMatched(null);
+                    }}
+                  >
+                    Novo depósito
+                  </WalletButton>
                 </div>
               </div>
             ) : null}
-          </WalletCard>
-        </>
+          </StepFlow>
+        </WalletCard>
       ) : null}
 
       {tab === "retirar" ? (
-        <WalletCard title="Retirar saldo">
-          <div className="space-y-3">
-            <p className="text-sm text-ink-foreground/60">
-              Levante o saldo disponível para a sua conta bancária ou carteira móvel.
-            </p>
-            <div>
-              <label className="text-xs text-ink-foreground/50">Método de levantamento</label>
-              <select
-                value={withdrawMethod}
-                onChange={(e) => setWithdrawMethod(e.target.value)}
-                className={`mt-1 ${walletInput()}`}
-              >
-                {paymentMethods.map((m) => (
-                  <option key={m} className="bg-ink">
-                    {m}
-                  </option>
+        <WalletCard title="Levantar">
+          <StepFlow
+            steps={["Forma", "Destino", "Valor", "Rever", "Concluído"]}
+            current={withdrawIndex}
+            onBack={
+              wStep === "forma" || wStep === "feito"
+                ? undefined
+                : () => setWStep(wStep === "destino" ? "forma" : wStep === "valor" ? "destino" : "valor")
+            }
+          >
+            {wStep === "forma" ? (
+              <div className="space-y-2.5">
+                <p className="text-sm text-ink-foreground/60">
+                  Escolha primeiro para onde quer levantar o saldo.
+                </p>
+                {withdrawKinds.map((k) => (
+                  <OptionRow
+                    key={k.key}
+                    title={k.title}
+                    desc={k.desc}
+                    badge={k.eta}
+                    selected={withdrawKind === k.key}
+                    onClick={() => {
+                      setWithdrawKind(k.key);
+                      setWithdrawMethod(k.methods[0]!);
+                      setWStep("destino");
+                    }}
+                  />
                 ))}
-              </select>
-            </div>
-            <div>
-              <label className="text-xs text-ink-foreground/50">Valor (Kz)</label>
-              <input
-                value={withdrawAmount}
-                onChange={(e) => {
-                  setWithdrawAmount(e.target.value.replace(/\D/g, ""));
-                  setWithdrawDone(null);
-                }}
-                inputMode="numeric"
-                placeholder="Máx. 2 845 000"
-                className={`mt-1 ${walletInput()}`}
-              />
-            </div>
-            <WalletButton
-              disabled={!Number(withdrawAmount) || Number(withdrawAmount) > 2845000}
-              onClick={() =>
-                setWithdrawDone(
-                  `Pedido de levantamento de ${formatKz(Number(withdrawAmount))} via ${withdrawMethod} registado. Liquidação em até 24 h úteis.`,
-                )
-              }
-            >
-              Solicitar levantamento
-            </WalletButton>
-            {withdrawDone ? <p className="text-xs text-lime">{withdrawDone}</p> : null}
-          </div>
+              </div>
+            ) : null}
+
+            {wStep === "destino" ? (
+              <div className="space-y-4">
+                <div className="space-y-2.5">
+                  {(withdrawKinds.find((k) => k.key === withdrawKind)?.methods ?? []).map((m) => (
+                    <OptionRow
+                      key={m}
+                      title={m}
+                      selected={withdrawMethod === m}
+                      onClick={() => setWithdrawMethod(m)}
+                    />
+                  ))}
+                </div>
+                <div>
+                  <label className="text-xs text-ink-foreground/50">
+                    {withdrawKind === "cripto" ? "Endereço da carteira" : "IBAN / número de telefone"}
+                  </label>
+                  <input
+                    value={withdrawDest}
+                    onChange={(e) => setWithdrawDest(e.target.value)}
+                    placeholder={withdrawKind === "cripto" ? "TR7NHq…" : "AO06 0040 0000 …"}
+                    className={`mt-1 ${walletInput()}`}
+                  />
+                </div>
+                <WalletButton disabled={withdrawDest.trim().length < 6} onClick={() => setWStep("valor")}>
+                  Continuar
+                </WalletButton>
+              </div>
+            ) : null}
+
+            {wStep === "valor" ? (
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs text-ink-foreground/50">Valor (Kz)</label>
+                  <input
+                    value={withdrawAmount}
+                    onChange={(e) => setWithdrawAmount(e.target.value.replace(/\D/g, ""))}
+                    inputMode="numeric"
+                    placeholder="Máx. 2 845 000"
+                    className={`mt-1 ${walletInput()}`}
+                  />
+                  {Number(withdrawAmount) > balanceKz ? (
+                    <p className="mt-2 text-xs text-red-300">Saldo insuficiente para este valor.</p>
+                  ) : null}
+                </div>
+                <button
+                  onClick={() => setWithdrawAmount(String(balanceKz))}
+                  className="rounded-full border border-ink-foreground/20 px-3 py-1.5 text-xs transition-colors hover:border-lime hover:text-lime"
+                >
+                  Usar saldo total
+                </button>
+                <WalletButton
+                  disabled={!Number(withdrawAmount) || Number(withdrawAmount) > balanceKz}
+                  onClick={() => setWStep("rever")}
+                >
+                  Rever pedido
+                </WalletButton>
+              </div>
+            ) : null}
+
+            {wStep === "rever" ? (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-ink-foreground/15 bg-ink-foreground/5 px-4">
+                  <InfoRow label="Destino" value={withdrawMethod} />
+                  <InfoRow label="Conta" value={withdrawDest} />
+                  <InfoRow label="Valor" value={formatKz(Number(withdrawAmount))} />
+                  <InfoRow label="Taxa" value={formatKz(Math.round(Number(withdrawAmount) * 0.01))} />
+                  <InfoRow
+                    label="Recebe"
+                    value={formatKz(Number(withdrawAmount) - Math.round(Number(withdrawAmount) * 0.01))}
+                  />
+                </div>
+                <WalletButton onClick={() => setWStep("feito")}>Confirmar levantamento</WalletButton>
+              </div>
+            ) : null}
+
+            {wStep === "feito" ? (
+              <div className="flex flex-col items-center gap-3 py-8 text-center">
+                <span className="flex size-16 items-center justify-center rounded-full bg-lime/15">
+                  <CheckCircle2 className="size-8 text-lime" />
+                </span>
+                <p className="font-display text-sm font-semibold">Pedido registado</p>
+                <p className="text-xs text-ink-foreground/60">
+                  {formatKz(Number(withdrawAmount))} para {withdrawMethod}. Liquidação em até 24 h úteis.
+                </p>
+                <WalletButton
+                  variant="ghost"
+                  onClick={() => {
+                    setWStep("forma");
+                    setWithdrawAmount("");
+                    setWithdrawDest("");
+                  }}
+                >
+                  Novo levantamento
+                </WalletButton>
+              </div>
+            ) : null}
+          </StepFlow>
         </WalletCard>
       ) : null}
 
@@ -514,7 +622,7 @@ function ClientePanel() {
             ].map((c) => (
               <div
                 key={c.to}
-                className="flex items-center justify-between rounded-xl border border-ink-foreground/15 p-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink-foreground/15 p-4"
               >
                 <div>
                   <p className="text-sm font-medium">
@@ -526,6 +634,7 @@ function ClientePanel() {
                   variant="ghost"
                   onClick={() => {
                     setProduct("payusd");
+                    setStep("metodo");
                     setTab("adicionar");
                   }}
                 >

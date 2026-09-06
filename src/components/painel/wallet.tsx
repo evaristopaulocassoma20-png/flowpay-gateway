@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, Eye, EyeOff, LogOut, type LucideIcon } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, Eye, EyeOff, LogOut, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { clearSession, roleLabels, type DemoSession } from "@/lib/demo-session";
@@ -214,5 +214,96 @@ export function WalletButton({
     >
       {children}
     </button>
+  );
+}
+
+export function StepFlow({
+  steps,
+  current,
+  onBack,
+  children,
+}: {
+  steps: string[];
+  current: number;
+  onBack?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <div className="flex items-center gap-3">
+        {onBack ? (
+          <button
+            onClick={onBack}
+            className="flex size-8 shrink-0 items-center justify-center rounded-full border border-ink-foreground/20 text-ink-foreground/70 transition-colors hover:border-lime hover:text-lime"
+            aria-label="Voltar"
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs text-ink-foreground/50">
+            Passo {current + 1} de {steps.length} · {steps[current]}
+          </p>
+          <div className="mt-2 flex gap-1.5">
+            {steps.map((s, i) => (
+              <span
+                key={s}
+                className={`h-1 flex-1 rounded-full transition-colors ${
+                  i <= current ? "bg-lime" : "bg-ink-foreground/15"
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+      <div key={current} className="mt-5 animate-step-in">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function OptionRow({
+  title,
+  desc,
+  badge,
+  selected,
+  onClick,
+}: {
+  title: string;
+  desc?: string;
+  badge?: string;
+  selected?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left transition-colors ${
+        selected ? "border-lime bg-lime/10" : "border-ink-foreground/15 hover:border-lime/60 hover:bg-ink-foreground/5"
+      }`}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="truncate font-display text-sm font-semibold">{title}</span>
+          {badge ? (
+            <span className="shrink-0 rounded-full bg-ink-foreground/10 px-2 py-0.5 text-[11px] text-ink-foreground/70">
+              {badge}
+            </span>
+          ) : null}
+        </span>
+        {desc ? <span className="mt-1 block text-xs text-ink-foreground/60">{desc}</span> : null}
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-ink-foreground/40" />
+    </button>
+  );
+}
+
+export function InfoRow({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-ink-foreground/10 py-3 last:border-0">
+      <span className="text-xs text-ink-foreground/50">{label}</span>
+      <span className="min-w-0 text-right text-sm font-medium break-words">{value}</span>
+    </div>
   );
 }
