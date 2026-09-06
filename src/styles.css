@@ -115,3 +115,33 @@
 @utility animate-float-slow {
   animation: float-slow 6s ease-in-out infinite;
 }
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@utility animate-step-in {
+  animation: step-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes radar {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+@utility animate-radar {
+  animation: radar 1.8s ease-out infinite;
+}
