@@ -101,14 +101,16 @@ function ClientePanel() {
   const { items, add, update, ready } = useNegotiations();
 
   const [tab, setTab] = useState("inicio");
-  const [step, setStep] = useState<"metodo" | "valor" | "procura" | "lp">("metodo");
+  const [step, setStep] = useState<"forma" | "metodo" | "valor" | "procura" | "lp">("forma");
   const [matched, setMatched] = useState<LpOffer | null>(null);
   const [amount, setAmount] = useState("50000");
   const [product, setProduct] = useState<ProductKey>("payp2p");
   const [method, setMethod] = useState(paymentMethods[0]!);
+  const [wStep, setWStep] = useState<"forma" | "destino" | "valor" | "rever" | "feito">("forma");
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [withdrawMethod, setWithdrawMethod] = useState(paymentMethods[1]!);
-  const [withdrawDone, setWithdrawDone] = useState<string | null>(null);
+  const [withdrawDest, setWithdrawDest] = useState("");
+  const [moreView, setMoreView] = useState<string | null>(null);
   const [proofFor, setProofFor] = useState<string | null>(null);
   const [proofRef, setProofRef] = useState("");
   const [proofNote, setProofNote] = useState("");
