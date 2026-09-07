@@ -122,6 +122,10 @@ function ClientePanel() {
 
   if (!checked || !session) return null;
 
+  const balanceKz = 2845000;
+  const depositIndex = ["forma", "metodo", "valor", "procura", "lp"].indexOf(step);
+  const withdrawIndex = ["forma", "destino", "valor", "rever", "feito"].indexOf(wStep);
+
   const open = items.filter((n) => !["CONFIRMADA", "CANCELADA"].includes(n.status));
   const history = items.filter((n) => ["CONFIRMADA", "CANCELADA"].includes(n.status));
   const activity = [...items].sort((a, b) => b.createdAt - a.createdAt).slice(0, 8);
