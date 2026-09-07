@@ -69,6 +69,30 @@ const webhooks = [
   { event: "charge.created", target: "https://api.loja.ao/hooks/pay", code: 500, at: "08:05:12" },
 ];
 
+const withdrawKinds = [
+  {
+    key: "banco",
+    title: "Conta bancária",
+    desc: "Transferência para IBAN em Angola.",
+    eta: "até 24 h",
+    methods: ["Transferência bancária", "Multicaixa Express"],
+  },
+  {
+    key: "movel",
+    title: "Carteira móvel",
+    desc: "Envio directo para número de telemóvel.",
+    eta: "1–10 min",
+    methods: ["UNITEL Money", "Multicaixa Express"],
+  },
+  {
+    key: "cripto",
+    title: "Dólar digital",
+    desc: "Levantamento em USDT ou USDC (PayUSD).",
+    eta: "5–30 min",
+    methods: ["USDT (TRC20)", "USDC (TRC20)"],
+  },
+];
+
 function Stars({ value, onSelect }: { value: number; onSelect?: (v: number) => void }) {
   return (
     <div className="flex items-center gap-0.5">
