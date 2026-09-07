@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   ArrowDownToLine,
   ArrowUpFromLine,
+  CheckCircle2,
   Home,
   Loader2,
   MoreHorizontal,
@@ -13,6 +14,9 @@ import { useState } from "react";
 
 import { useDemoGuard } from "@/components/painel/shell";
 import {
+  InfoRow,
+  OptionRow,
+  StepFlow,
   WalletButton,
   WalletCard,
   WalletChip,
@@ -69,6 +73,30 @@ const webhooks = [
   { event: "charge.created", target: "https://api.loja.ao/hooks/pay", code: 500, at: "08:05:12" },
 ];
 
+const withdrawKinds = [
+  {
+    key: "banco",
+    title: "Conta bancária",
+    desc: "Transferência para IBAN em Angola.",
+    eta: "até 24 h",
+    methods: ["Transferência bancária", "Multicaixa Express"],
+  },
+  {
+    key: "movel",
+    title: "Carteira móvel",
+    desc: "Envio directo para número de telemóvel.",
+    eta: "1–10 min",
+    methods: ["UNITEL Money", "Multicaixa Express"],
+  },
+  {
+    key: "cripto",
+    title: "Dólar digital",
+    desc: "Levantamento em USDT ou USDC (PayUSD).",
+    eta: "5–30 min",
+    methods: ["USDT (TRC20)", "USDC (TRC20)"],
+  },
+];
+
 function Stars({ value, onSelect }: { value: number; onSelect?: (v: number) => void }) {
   return (
     <div className="flex items-center gap-0.5">
@@ -107,8 +135,9 @@ function ClientePanel() {
   const [product, setProduct] = useState<ProductKey>("payp2p");
   const [method, setMethod] = useState(paymentMethods[0]!);
   const [wStep, setWStep] = useState<"forma" | "destino" | "valor" | "rever" | "feito">("forma");
+  const [withdrawKind, setWithdrawKind] = useState(withdrawKinds[0]!.key);
   const [withdrawAmount, setWithdrawAmount] = useState("");
-  const [withdrawMethod, setWithdrawMethod] = useState(paymentMethods[1]!);
+  const [withdrawMethod, setWithdrawMethod] = useState(withdrawKinds[0]!.methods[0]!);
   const [withdrawDest, setWithdrawDest] = useState("");
   const [moreView, setMoreView] = useState<string | null>(null);
   const [proofFor, setProofFor] = useState<string | null>(null);
@@ -120,6 +149,10 @@ function ClientePanel() {
   const [disputeDetail, setDisputeDetail] = useState("");
 
   if (!checked || !session) return null;
+
+  const balanceKz = 2845000;
+  const depositIndex = ["forma", "metodo", "valor", "procura", "lp"].indexOf(step);
+  const withdrawIndex = ["forma", "destino", "valor", "rever", "feito"].indexOf(wStep);
 
   const open = items.filter((n) => !["CONFIRMADA", "CANCELADA"].includes(n.status));
   const history = items.filter((n) => ["CONFIRMADA", "CANCELADA"].includes(n.status));
@@ -859,69 +892,216 @@ function ClientePanel() {
       ) : null}
 
       {tab === "mais" ? (
-        <>
-          <WalletCard title="Cobranças recentes (API)">
-            <ul className="space-y-3">
-              {charges.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <div>
-                    <p className="font-mono-code text-xs">{c.id}</p>
-                    <p className="text-xs text-ink-foreground/50">
-                      {c.method} · {c.date}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-medium">{formatKz(c.amount)}</span>
-                    <WalletChip
-                      tone={
-                        c.status === "LIQUIDADO" || c.status === "PAGO"
-                          ? "ok"
-                          : c.status === "RISK_REVIEW"
-                            ? "bad"
-                            : c.status === "EXPIRADO"
-                              ? "muted"
-                              : "warn"
-                      }
+        <WalletCard title={moreView ? moreTitles[moreView] : "Conta e definições"}>
+          <StepFlow
+            steps={moreView ? ["Menu", moreTitles[moreView]!] : ["Menu"]}
+            current={moreView ? 1 : 0}
+            onBack={moreView ? () => setMoreView(null) : undefined}
+          >
+            {!moreView ? (
+              <div className="space-y-2.5">
+                <OptionRow
+                  title="Perfil"
+                  desc="Nome, contacto e dados da conta."
+                  onClick={() => setMoreView("perfil")}
+                />
+                <OptionRow
+                  title="Verificação de conta"
+                  desc="Documento, morada e limites por nível."
+                  badge="Nível 2"
+                  onClick={() => setMoreView("verificacao")}
+                />
+                <OptionRow
+                  title="Segurança"
+                  desc="Palavra-passe, MFA e dispositivos ligados."
+                  onClick={() => setMoreView("seguranca")}
+                />
+                <OptionRow
+                  title="Conectividade e API"
+                  desc="Chaves, cobranças e entregas de webhook."
+                  onClick={() => setMoreView("api")}
+                />
+                <OptionRow
+                  title="Configurações"
+                  desc="Notificações, idioma e moeda."
+                  onClick={() => setMoreView("config")}
+                />
+                <OptionRow
+                  title="Ajuda e regras"
+                  desc="Termos, funcionamento e apoio."
+                  onClick={() => setMoreView("ajuda")}
+                />
+              </div>
+            ) : null}
+
+            {moreView === "perfil" ? (
+              <div className="rounded-xl border border-ink-foreground/15 bg-ink-foreground/5 px-4">
+                <InfoRow label="Nome" value={session.name} />
+                <InfoRow label="Papel" value="Cliente / Loja" />
+                <InfoRow label="Email" value={`${session.name.split(" ")[0]?.toLowerCase()}@kwanzapay.ao`} />
+                <InfoRow label="Telemóvel" value="+244 9•• ••• 412" />
+                <InfoRow label="Conta PAY" value={<span className="font-mono-code">PAY-8841-AO</span>} />
+                <InfoRow label="Membro desde" value="Março 2026" />
+              </div>
+            ) : null}
+
+            {moreView === "verificacao" ? (
+              <div className="space-y-4">
+                <div className="space-y-2.5">
+                  {[
+                    { t: "Email confirmado", ok: true },
+                    { t: "Telemóvel confirmado", ok: true },
+                    { t: "Documento de identidade", ok: true },
+                    { t: "Comprovativo de morada", ok: false },
+                  ].map((v) => (
+                    <div
+                      key={v.t}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-ink-foreground/15 p-4"
                     >
-                      {c.status}
-                    </WalletChip>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </WalletCard>
+                      <span className="text-sm">{v.t}</span>
+                      {v.ok ? (
+                        <WalletChip tone="ok">Verificado</WalletChip>
+                      ) : (
+                        <WalletChip tone="warn">Em falta</WalletChip>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className="rounded-xl border border-ink-foreground/15 bg-ink-foreground/5 px-4">
+                  <InfoRow label="Nível actual" value="Nível 2" />
+                  <InfoRow label="Limite por operação" value={formatKz(500000)} />
+                  <InfoRow label="Limite diário" value={formatKz(2000000)} />
+                </div>
+                <WalletButton>Enviar comprovativo de morada</WalletButton>
+              </div>
+            ) : null}
 
-          <WalletCard title="Entregas de webhook">
-            <ul className="space-y-3">
-              {webhooks.map((w) => (
-                <li key={w.at} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <div>
-                    <p className="font-mono-code text-xs">{w.event}</p>
-                    <p className="text-xs text-ink-foreground/50">{w.target}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <WalletChip tone={w.code === 200 ? "ok" : "bad"}>HTTP {w.code}</WalletChip>
-                    <span className="text-xs text-ink-foreground/50">{w.at}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </WalletCard>
+            {moreView === "seguranca" ? (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-ink-foreground/15 bg-ink-foreground/5 px-4">
+                  <InfoRow label="Palavra-passe" value="Alterada há 21 dias" />
+                  <InfoRow label="Verificação em 2 passos" value={<span className="text-lime">Activa</span>} />
+                  <InfoRow label="PIN de levantamento" value="Activo" />
+                </div>
+                <div className="space-y-2.5">
+                  {[
+                    { d: "Android · Luanda", s: "Sessão actual" },
+                    { d: "Chrome · Windows", s: "Há 2 dias" },
+                  ].map((x) => (
+                    <div
+                      key={x.d}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-ink-foreground/15 p-4 text-sm"
+                    >
+                      <div>
+                        <p className="font-medium">{x.d}</p>
+                        <p className="text-xs text-ink-foreground/50">{x.s}</p>
+                      </div>
+                      <WalletButton variant="danger">Terminar</WalletButton>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
-          <WalletCard title="Sobre a sua conta">
-            <p className="text-sm text-ink-foreground/60">
-              Regras do que clientes, lojas e LPs podem fazer em{" "}
-              <Link to="/termos" className="text-lime underline">
-                Termos e regras
-              </Link>{" "}
-              e funcionamento completo em{" "}
-              <Link to="/saber-mais" className="text-lime underline">
-                Saber mais
-              </Link>
-              .
-            </p>
-          </WalletCard>
-        </>
+            {moreView === "api" ? (
+              <div className="space-y-5">
+                <div className="rounded-xl border border-ink-foreground/15 bg-ink-foreground/5 px-4">
+                  <InfoRow label="Chave pública" value={<span className="font-mono-code break-all">kz_live_pk_8f21…</span>} />
+                  <InfoRow label="Estado da ligação" value={<span className="text-lime">Ligado</span>} />
+                  <InfoRow label="URL de webhook" value={<span className="break-all">https://api.loja.ao/hooks/pay</span>} />
+                </div>
+                <div>
+                  <p className="mb-2 text-xs uppercase tracking-wide text-ink-foreground/50">
+                    Cobranças recentes
+                  </p>
+                  <ul className="space-y-3">
+                    {charges.map((c) => (
+                      <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <div>
+                          <p className="font-mono-code text-xs">{c.id}</p>
+                          <p className="text-xs text-ink-foreground/50">
+                            {c.method} · {c.date}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="font-medium">{formatKz(c.amount)}</span>
+                          <WalletChip
+                            tone={
+                              c.status === "LIQUIDADO" || c.status === "PAGO"
+                                ? "ok"
+                                : c.status === "RISK_REVIEW"
+                                  ? "bad"
+                                  : c.status === "EXPIRADO"
+                                    ? "muted"
+                                    : "warn"
+                            }
+                          >
+                            {c.status}
+                          </WalletChip>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <p className="mb-2 text-xs uppercase tracking-wide text-ink-foreground/50">
+                    Entregas de webhook
+                  </p>
+                  <ul className="space-y-3">
+                    {webhooks.map((w) => (
+                      <li key={w.at} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <div className="min-w-0">
+                          <p className="font-mono-code text-xs">{w.event}</p>
+                          <p className="truncate text-xs text-ink-foreground/50">{w.target}</p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <WalletChip tone={w.code === 200 ? "ok" : "bad"}>HTTP {w.code}</WalletChip>
+                          <span className="text-xs text-ink-foreground/50">{w.at}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <Link to="/docs" className="inline-flex text-sm font-semibold text-lime underline">
+                  Abrir documentação da API
+                </Link>
+              </div>
+            ) : null}
+
+            {moreView === "config" ? (
+              <div className="space-y-2.5">
+                {[
+                  { t: "Notificações de negociação", v: "Activas" },
+                  { t: "Alertas de segurança", v: "Activos" },
+                  { t: "Idioma", v: "Português (Angola)" },
+                  { t: "Moeda principal", v: "Kwanza (Kz)" },
+                ].map((c) => (
+                  <div
+                    key={c.t}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-ink-foreground/15 p-4 text-sm"
+                  >
+                    <span>{c.t}</span>
+                    <span className="text-ink-foreground/60">{c.v}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {moreView === "ajuda" ? (
+              <p className="text-sm text-ink-foreground/60">
+                Regras do que clientes, lojas e LPs podem fazer em{" "}
+                <Link to="/termos" className="text-lime underline">
+                  Termos e regras
+                </Link>{" "}
+                e funcionamento completo em{" "}
+                <Link to="/saber-mais" className="text-lime underline">
+                  Saber mais
+                </Link>
+                .
+              </p>
+            ) : null}
+          </StepFlow>
+        </WalletCard>
       ) : null}
     </WalletShell>
   );
