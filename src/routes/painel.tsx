@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   ArrowDownToLine,
   ArrowUpFromLine,
+  CheckCircle2,
   Home,
   Loader2,
   MoreHorizontal,
@@ -13,6 +14,9 @@ import { useState } from "react";
 
 import { useDemoGuard } from "@/components/painel/shell";
 import {
+  InfoRow,
+  OptionRow,
+  StepFlow,
   WalletButton,
   WalletCard,
   WalletChip,
