@@ -107,8 +107,9 @@ function ClientePanel() {
   const [product, setProduct] = useState<ProductKey>("payp2p");
   const [method, setMethod] = useState(paymentMethods[0]!);
   const [wStep, setWStep] = useState<"forma" | "destino" | "valor" | "rever" | "feito">("forma");
+  const [withdrawKind, setWithdrawKind] = useState(withdrawKinds[0]!.key);
   const [withdrawAmount, setWithdrawAmount] = useState("");
-  const [withdrawMethod, setWithdrawMethod] = useState(paymentMethods[1]!);
+  const [withdrawMethod, setWithdrawMethod] = useState(withdrawKinds[0]!.methods[0]!);
   const [withdrawDest, setWithdrawDest] = useState("");
   const [moreView, setMoreView] = useState<string | null>(null);
   const [proofFor, setProofFor] = useState<string | null>(null);
