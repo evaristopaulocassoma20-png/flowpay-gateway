@@ -97,6 +97,15 @@ const withdrawKinds = [
   },
 ];
 
+const moreTitles: Record<string, string> = {
+  perfil: "Perfil",
+  verificacao: "Verificação da conta",
+  seguranca: "Segurança",
+  api: "Conectividade e API",
+  config: "Configurações",
+  ajuda: "Ajuda e regras",
+};
+
 function Stars({ value, onSelect }: { value: number; onSelect?: (v: number) => void }) {
   return (
     <div className="flex items-center gap-0.5">
@@ -892,9 +901,9 @@ function ClientePanel() {
       ) : null}
 
       {tab === "mais" ? (
-        <WalletCard title={moreView ? moreTitles[moreView] : "Conta e definições"}>
+        <WalletCard title={moreView ? (moreTitles[moreView] ?? "Conta e definições") : "Conta e definições"}>
           <StepFlow
-            steps={moreView ? ["Menu", moreTitles[moreView]!] : ["Menu"]}
+            steps={moreView ? ["Menu", moreTitles[moreView] ?? "Conta"] : ["Menu"]}
             current={moreView ? 1 : 0}
             onBack={moreView ? () => setMoreView(null) : undefined}
           >

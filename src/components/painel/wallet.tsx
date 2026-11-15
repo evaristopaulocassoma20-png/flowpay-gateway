@@ -225,7 +225,7 @@ export function StepFlow({
 }: {
   steps: string[];
   current: number;
-  onBack?: () => void;
+  onBack?: (() => void) | undefined;
   children: ReactNode;
 }) {
   return (
