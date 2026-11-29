@@ -17,6 +17,8 @@ export function WalletShell({
   nav,
   tab,
   onTab,
+  notificationCount = 0,
+  onNotifications,
   children,
 }: {
   session: DemoSession;
@@ -28,6 +30,8 @@ export function WalletShell({
   nav: NavItem[];
   tab: string;
   onTab: (key: string) => void;
+  notificationCount?: number | undefined;
+  onNotifications?: (() => void) | undefined;
   children: ReactNode;
 }) {
   const navigate = useNavigate();
@@ -64,11 +68,16 @@ export function WalletShell({
             {hidden ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
           </button>
           <button
-            aria-label="Notificações"
+            aria-label={notificationCount ? `Notificações: ${notificationCount} novas` : "Notificações"}
+            onClick={onNotifications}
             className="relative flex size-10 items-center justify-center rounded-full bg-ink-foreground/10 transition-colors hover:bg-ink-foreground/20"
           >
             <Bell className="size-5" />
-            <span className="absolute right-2 top-2 size-2 rounded-full bg-lime" />
+            {notificationCount > 0 ? (
+              <span className="absolute -right-1 -top-1 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
+                {notificationCount > 9 ? "9+" : notificationCount}
+              </span>
+            ) : null}
           </button>
           <button
             aria-label="Sair"

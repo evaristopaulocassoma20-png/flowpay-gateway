@@ -13,6 +13,7 @@ import {
 import { useState } from "react";
 
 import { useDemoGuard } from "@/components/painel/shell";
+import { NegotiationChat, type PaymentProofDraft } from "@/components/painel/negotiation-chat";
 import {
   InfoRow,
   OptionRow,
@@ -34,6 +35,7 @@ import {
   useNegotiations,
   type LpOffer,
   type Negotiation,
+  type NegotiationMessage,
   type ProductKey,
 } from "@/lib/p2p";
 import { disputeReasons } from "@/lib/rules";
@@ -140,6 +142,8 @@ function ClientePanel() {
   const [tab, setTab] = useState("inicio");
   const [step, setStep] = useState<"forma" | "metodo" | "valor" | "procura" | "lp">("forma");
   const [matched, setMatched] = useState<LpOffer | null>(null);
+  const [matchedNegotiationId, setMatchedNegotiationId] = useState<string | null>(null);
+  const [chatFor, setChatFor] = useState<string | null>(null);
   const [amount, setAmount] = useState("50000");
   const [product, setProduct] = useState<ProductKey>("payp2p");
   const [method, setMethod] = useState(paymentMethods[0]!);
@@ -149,17 +153,20 @@ function ClientePanel() {
   const [withdrawMethod, setWithdrawMethod] = useState(withdrawKinds[0]!.methods[0]!);
   const [withdrawDest, setWithdrawDest] = useState("");
   const [moreView, setMoreView] = useState<string | null>(null);
-  const [proofFor, setProofFor] = useState<string | null>(null);
-  const [proofRef, setProofRef] = useState("");
-  const [proofNote, setProofNote] = useState("");
-  const [proofMethod, setProofMethod] = useState(paymentMethods[0]!);
   const [disputeFor, setDisputeFor] = useState<string | null>(null);
   const [disputeReason, setDisputeReason] = useState(disputeReasons[0]!);
   const [disputeDetail, setDisputeDetail] = useState("");
 
   if (!checked || !session) return null;
 
-  const balanceKz = 2845000;
+  const balanceKz =
+    2845000 +
+    items.reduce(
+      (total, negotiation) =>
+        total +
+        (negotiation.client === session.name && negotiation.creditedAt ? negotiation.amount : 0),
+      0,
+    );
   const depositIndex = ["forma", "metodo", "valor", "procura", "lp"].indexOf(step);
   const withdrawIndex = ["forma", "destino", "valor", "rever", "feito"].indexOf(wStep);
 
@@ -206,28 +213,49 @@ function ClientePanel() {
           event("LP", `${offer.lp} aceitou o pedido. Janela de pagamento: ${offer.windowMinutes} minutos.`),
         ],
       };
+      setMatchedNegotiationId(n.id);
       add(n);
       setMatched(offer);
       setStep("lp");
     }, 2200);
   }
 
-  function sendProof(id: string) {
+  function sendChatMessage(id: string, message: NegotiationMessage) {
     update(id, (n) => ({
       ...n,
-      status: "COMPROVATIVO_ENVIADO",
-      proof: { method: proofMethod, reference: proofRef, note: proofNote, at: Date.now() },
-      events: [
-        ...n.events,
-        event(
-          "CLIENTE",
-          `Marcado como pago via ${proofMethod} (ref. ${proofRef || "s/ referência"}) e comprovativo enviado ao LP.`,
-        ),
-      ],
+      messages: [...(n.messages ?? []), message],
+      events: [...n.events, event(message.author, `Mensagem no chat: ${message.body}`)],
     }));
-    setProofFor(null);
-    setProofRef("");
-    setProofNote("");
+  }
+
+  function sendPaymentProof(id: string, draft: PaymentProofDraft) {
+    update(id, (n) => {
+      if (n.status !== "AGUARDA_COMPROVATIVO") return n;
+      const at = Date.now();
+      const message: NegotiationMessage = {
+        id: `msg_${at}_${Math.random().toString(16).slice(2, 6)}`,
+        author: "CLIENTE",
+        body: "Pagamento realizado. Enviei os dados para o LP verificar.",
+        at,
+        ...(draft.attachment ? { attachment: draft.attachment } : {}),
+      };
+      return {
+        ...n,
+        status: "COMPROVATIVO_ENVIADO",
+        proof: {
+          method: n.method,
+          reference: draft.reference,
+          note: draft.note,
+          at,
+          ...(draft.attachment ? { attachment: draft.attachment } : {}),
+        },
+        messages: [...(n.messages ?? []), message],
+        events: [
+          ...n.events,
+          event("CLIENTE", "Pagamento marcado como realizado; o LP foi notificado para verificar o comprovativo."),
+        ],
+      };
+    });
   }
 
   function openDispute(id: string) {
@@ -249,7 +277,7 @@ function ClientePanel() {
     <WalletShell
       session={session}
       balanceLabel="Saldo KwanzaPay"
-      balance={formatKz(2845000)}
+      balance={formatKz(balanceKz)}
       subline="≈ 3 050 USD · disponível para levantamento"
       bonus="Bónus de boas-vindas: 5 000 Kz em taxas"
       quickActions={[
@@ -470,6 +498,11 @@ function ClientePanel() {
                       <Stars value={Math.round(matched.rating)} /> {matched.rating.toFixed(1)} ·{" "}
                       {matched.trades} operações · confirma em {matched.avgConfirm}
                     </p>
+                  <div className="mt-2">
+                    <WalletChip tone={matched.online ? "ok" : "muted"}>
+                      {matched.online ? "LP online agora" : "LP offline"}
+                    </WalletChip>
+                  </div>
                   </div>
                   <div className="text-right">
                     <p className="font-display text-lg font-bold">{formatKz(Number(amount) || 0)}</p>
@@ -497,7 +530,7 @@ function ClientePanel() {
                   <WalletButton
                     onClick={() => {
                       setStep("forma");
-                      setMatched(null);
+                      setChatFor(matchedNegotiationId);
                       setTab("caixa");
                     }}
                   >
@@ -508,6 +541,7 @@ function ClientePanel() {
                     onClick={() => {
                       setStep("forma");
                       setMatched(null);
+                      setMatchedNegotiationId(null);
                     }}
                   >
                     Novo depósito
@@ -721,32 +755,28 @@ function ClientePanel() {
                     </div>
 
                     <div className="mt-3 flex flex-wrap gap-2">
+                      <WalletButton
+                        variant="ghost"
+                        onClick={() => setChatFor(chatFor === n.id ? null : n.id)}
+                      >
+                        {chatFor === n.id ? "Fechar chat" : "Abrir chat com LP"}
+                      </WalletButton>
                       {n.status === "AGUARDA_COMPROVATIVO" ? (
-                        <>
-                          <WalletButton
-                            onClick={() => {
-                              setProofFor(proofFor === n.id ? null : n.id);
-                              setProofMethod(n.method);
-                            }}
-                          >
-                            Marcar como pago + comprovativo
-                          </WalletButton>
-                          <WalletButton
-                            variant="ghost"
-                            onClick={() =>
-                              update(n.id, (x) => ({
-                                ...x,
-                                status: "CANCELADA",
-                                events: [
-                                  ...x.events,
-                                  event("CLIENTE", "Negociação cancelada pelo cliente antes do pagamento."),
-                                ],
-                              }))
-                            }
-                          >
-                            Cancelar negociação
-                          </WalletButton>
-                        </>
+                        <WalletButton
+                          variant="ghost"
+                          onClick={() =>
+                            update(n.id, (x) => ({
+                              ...x,
+                              status: "CANCELADA",
+                              events: [
+                                ...x.events,
+                                event("CLIENTE", "Negociação cancelada pelo cliente antes do pagamento."),
+                              ],
+                            }))
+                          }
+                        >
+                          Cancelar negociação
+                        </WalletButton>
                       ) : null}
                       {n.status === "COMPROVATIVO_ENVIADO" ? (
                         <WalletButton
@@ -766,48 +796,14 @@ function ClientePanel() {
                       ) : null}
                     </div>
 
-                    {proofFor === n.id ? (
-                      <div className="mt-4 grid gap-3 border-t border-ink-foreground/10 pt-4 sm:grid-cols-3">
-                        <div>
-                          <label className="text-xs text-ink-foreground/50">Método utilizado</label>
-                          <select
-                            value={proofMethod}
-                            onChange={(e) => setProofMethod(e.target.value)}
-                            className={`mt-1 ${walletInput()}`}
-                          >
-                            {paymentMethods.map((m) => (
-                              <option key={m} className="bg-ink">
-                                {m}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <label className="text-xs text-ink-foreground/50">Referência / talão</label>
-                          <input
-                            value={proofRef}
-                            onChange={(e) => setProofRef(e.target.value)}
-                            placeholder="Ex.: BAI-9928471"
-                            className={`mt-1 ${walletInput()}`}
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs text-ink-foreground/50">Nota ao LP</label>
-                          <input
-                            value={proofNote}
-                            onChange={(e) => setProofNote(e.target.value)}
-                            placeholder="Pago às 09:12"
-                            className={`mt-1 ${walletInput()}`}
-                          />
-                        </div>
-                        <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
-                          <label className="rounded-xl border border-dashed border-ink-foreground/20 px-3 py-2 text-xs text-ink-foreground/50">
-                            Anexar comprovativo (imagem ou PDF)
-                            <input type="file" className="ml-2 text-xs" />
-                          </label>
-                          <WalletButton onClick={() => sendProof(n.id)}>Enviar ao LP</WalletButton>
-                        </div>
-                      </div>
+                    {chatFor === n.id ? (
+                      <NegotiationChat
+                        negotiation={n}
+                        role="cliente"
+                        lpOnline={lpOffers.find((offer) => offer.lp === n.lp)?.online ?? false}
+                        onSendMessage={(message) => sendChatMessage(n.id, message)}
+                        onPaymentMade={(draft) => sendPaymentProof(n.id, draft)}
+                      />
                     ) : null}
 
                     {disputeFor === n.id ? (
@@ -892,6 +888,23 @@ function ClientePanel() {
                     ) : (
                       <WalletChip tone="muted">Cancelado</WalletChip>
                     )}
+                    <WalletButton
+                      variant="ghost"
+                      onClick={() => setChatFor(chatFor === n.id ? null : n.id)}
+                    >
+                      {chatFor === n.id ? "Fechar chat" : "Ver conversa"}
+                    </WalletButton>
+                    {chatFor === n.id ? (
+                      <div className="w-full">
+                        <NegotiationChat
+                          negotiation={n}
+                          role="cliente"
+                          lpOnline={lpOffers.find((offer) => offer.lp === n.lp)?.online ?? false}
+                          onSendMessage={(message) => sendChatMessage(n.id, message)}
+                          onPaymentMade={(draft) => sendPaymentProof(n.id, draft)}
+                        />
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>

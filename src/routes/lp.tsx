@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 
 import { useDemoGuard } from "@/components/painel/shell";
+import { NegotiationChat } from "@/components/painel/negotiation-chat";
 import {
   WalletButton,
   WalletCard,
@@ -21,6 +22,7 @@ import {
 import { formatKz } from "@/lib/demo-session";
 import {
   MIN_PROOF_MINUTES,
+  approveNegotiationPayment,
   event,
   formatAgo,
   lpOffers,
@@ -29,6 +31,7 @@ import {
   products,
   useNegotiations,
   type Negotiation,
+  type NegotiationMessage,
 } from "@/lib/p2p";
 
 export const Route = createFileRoute("/lp")({
@@ -65,6 +68,7 @@ function LpPanel() {
   const { items, update, ready } = useNegotiations();
 
   const [tab, setTab] = useState("inicio");
+  const [chatFor, setChatFor] = useState<string | null>(null);
   const [rate, setRate] = useState(1.2);
   const [min, setMin] = useState(5000);
   const [max, setMax] = useState(4500000);
@@ -107,6 +111,8 @@ function LpPanel() {
       ]}
       tab={tab}
       onTab={setTab}
+      notificationCount={waiting.length}
+      onNotifications={() => setTab("confirmar")}
     >
       {paused ? (
         <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 px-5 py-3 text-sm text-amber-300">
@@ -216,17 +222,7 @@ function LpPanel() {
                     {n.status === "COMPROVATIVO_ENVIADO" ? (
                       <>
                         <WalletButton
-                          onClick={() =>
-                            update(n.id, (x) => ({
-                              ...x,
-                              status: "CONFIRMADA",
-                              events: [
-                                ...x.events,
-                                event("LP", "Comprovativo validado e pagamento confirmado."),
-                                event("PAY", "Valor liquidado no saldo da loja."),
-                              ],
-                            }))
-                          }
+                          onClick={() => update(n.id, (x) => approveNegotiationPayment(x))}
                         >
                           Confirmar pagamento
                         </WalletButton>
@@ -257,6 +253,46 @@ function LpPanel() {
                       O LP não pode cancelar uma negociação aberta
                     </span>
                   </div>
+
+                  <div className="mt-3">
+                    <WalletButton
+                      variant="ghost"
+                      onClick={() => setChatFor(chatFor === n.id ? null : n.id)}
+                    >
+                      {chatFor === n.id ? "Fechar chat" : "Abrir chat da negociação"}
+                    </WalletButton>
+                  </div>
+
+                  {chatFor === n.id ? (
+                    <NegotiationChat
+                      negotiation={n}
+                      role="lp"
+                      onSendMessage={(message: NegotiationMessage) =>
+                        update(n.id, (x) => ({
+                          ...x,
+                          messages: [...(x.messages ?? []), message],
+                          events: [...x.events, event("LP", `Mensagem no chat: ${message.body}`)],
+                        }))
+                      }
+                      onApprove={() => update(n.id, (x) => approveNegotiationPayment(x))}
+                      onReject={() =>
+                        update(n.id, (x) => ({
+                          ...x,
+                          status: "DISPUTA",
+                          dispute: {
+                            reason: "Comprovativo recusado pelo LP",
+                            detail: "O LP não reconheceu a entrada do valor.",
+                            at: Date.now(),
+                          },
+                          events: [
+                            ...x.events,
+                            event("LP", "Comprovativo recusado — disputa aberta automaticamente."),
+                            event("PAY", "Valor congelado e caso enviado ao Admin."),
+                          ],
+                        }))
+                      }
+                    />
+                  ) : null}
 
                   <ul className="mt-4 space-y-1 border-t border-ink-foreground/10 pt-3 text-xs text-ink-foreground/50">
                     {n.events.slice(-4).map((e, i) => (

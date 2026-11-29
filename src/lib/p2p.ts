@@ -8,6 +8,21 @@ export type NegotiationStatus =
   | "DISPUTA"
   | "CANCELADA";
 
+export type NegotiationAttachment = {
+  name: string;
+  mimeType: string;
+  size: number;
+  dataUrl: string;
+};
+
+export type NegotiationMessage = {
+  id: string;
+  author: "CLIENTE" | "LP";
+  body: string;
+  at: number;
+  attachment?: NegotiationAttachment;
+};
+
 export type Negotiation = {
   id: string;
   client: string;
@@ -19,7 +34,15 @@ export type Negotiation = {
   windowMinutes: number;
   createdAt: number;
   status: NegotiationStatus;
-  proof?: { method: string; reference: string; note: string; at: number };
+  proof?: {
+    method: string;
+    reference: string;
+    note: string;
+    at: number;
+    attachment?: NegotiationAttachment;
+  };
+  messages?: NegotiationMessage[];
+  creditedAt?: number;
   dispute?: { reason: string; detail: string; at: number };
   rating?: number;
   events: { at: number; actor: "CLIENTE" | "LP" | "PAY"; text: string }[];
@@ -157,6 +180,16 @@ export const lpOffers: LpOffer[] = [
 ];
 
 const KEY = "pay.demo.negotiations";
+const SYNC_EVENT = "pay.demo.negotiations.updated";
+
+function readStoredNegotiations() {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    return raw ? (JSON.parse(raw) as Negotiation[]) : null;
+  } catch {
+    return null;
+  }
+}
 
 function seed(): Negotiation[] {
   const now = Date.now();
@@ -260,13 +293,25 @@ export function useNegotiations() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(KEY);
-      setItems(raw ? (JSON.parse(raw) as Negotiation[]) : seed());
-    } catch {
-      setItems(seed());
-    }
+    setItems(readStoredNegotiations() ?? seed());
     setReady(true);
+
+    function syncFromStorage() {
+      const stored = readStoredNegotiations();
+      if (stored) setItems(stored);
+    }
+    function syncWithinTab(event: Event) {
+      if (event instanceof CustomEvent && Array.isArray(event.detail)) {
+        setItems(event.detail as Negotiation[]);
+      }
+    }
+
+    window.addEventListener("storage", syncFromStorage);
+    window.addEventListener(SYNC_EVENT, syncWithinTab);
+    return () => {
+      window.removeEventListener("storage", syncFromStorage);
+      window.removeEventListener(SYNC_EVENT, syncWithinTab);
+    };
   }, []);
 
   const persist = useCallback((next: Negotiation[]) => {
@@ -276,6 +321,7 @@ export function useNegotiations() {
     } catch {
       /* demo only */
     }
+    window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: next }));
   }, []);
 
   const update = useCallback(
@@ -299,6 +345,20 @@ export function useNegotiations() {
 
 export function event(actor: Negotiation["events"][number]["actor"], text: string) {
   return { at: Date.now(), actor, text };
+}
+
+export function approveNegotiationPayment(n: Negotiation, confirmedAt = Date.now()): Negotiation {
+  if (n.status !== "COMPROVATIVO_ENVIADO" || n.creditedAt) return n;
+  return {
+    ...n,
+    status: "CONFIRMADA",
+    creditedAt: confirmedAt,
+    events: [
+      ...n.events,
+      { at: confirmedAt, actor: "LP", text: "Comprovativo validado e pagamento confirmado." },
+      { at: confirmedAt, actor: "PAY", text: "Valor creditado na carteira demonstrativa do cliente." },
+    ],
+  };
 }
 
 export function minutesLeft(n: Negotiation) {

@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+## Project implementation rules
+- Keep the reusable P2P conversation and proof-upload UI in a shared customer/LP component so both roles see one consistent negotiation thread.
