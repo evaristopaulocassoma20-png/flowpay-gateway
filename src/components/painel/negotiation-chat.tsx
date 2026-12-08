@@ -301,8 +301,12 @@ export function NegotiationChat({
 
           {role === "lp" && negotiation.status === "COMPROVATIVO_ENVIADO" ? (
             <div className="flex flex-wrap gap-2 border-t border-ink-foreground/10 pt-3">
-              <WalletButton onClick={onApprove}>Aprovar e creditar carteira</WalletButton>
-              <WalletButton variant="danger" onClick={onReject}>Recusar comprovativo</WalletButton>
+              <WalletButton onClick={() => onApprove?.()} disabled={!onApprove}>
+                Aprovar e creditar carteira
+              </WalletButton>
+              <WalletButton variant="danger" onClick={() => onReject?.()} disabled={!onReject}>
+                Recusar comprovativo
+              </WalletButton>
             </div>
           ) : null}
         </div>
